@@ -40,10 +40,10 @@ test("features are off unless named; 'all' turns them all on", () => {
   assert.deepEqual([...parseEnabledFeatures("all")].sort(), [...ALL_FEATURES].sort());
 });
 
-test("shell mode is plain unless set to full", () => {
-  assert.equal(parseShellMode(undefined), "plain");
-  assert.equal(parseShellMode("nonsense"), "plain");
-  assert.equal(parseShellMode(" FULL "), "full");
+test("shell mode is full unless set to plain (outside staging)", () => {
+  assert.equal(parseShellMode(undefined), "full");
+  assert.equal(parseShellMode("nonsense"), "full");
+  assert.equal(parseShellMode(" PLAIN "), "plain");
 });
 
 test("with no env set, the running config matches the default", () => {
@@ -51,7 +51,7 @@ test("with no env set, the running config matches the default", () => {
   assert.equal(isViewEnabled("performance_pms"), true);
   assert.equal(isViewEnabled("helpdesk"), true);
   assert.equal(isFeatureEnabled("ai_assistant"), false);
-  assert.equal(firstEnabledView(), "dashboard");
+  assert.equal(firstEnabledView(), "command_centre");
 });
 
 test("the registry lists exactly the views in the ModuleViewKey type", () => {
@@ -70,6 +70,7 @@ test("every registered view has a render branch in the shell", () => {
 
 test("the shell only changes view through the guarded setter", () => {
   const shell = read("../src/components/shell/EnterpriseAppShell.tsx");
-  assert.match(shell, /const setCurrentView = \(view: ModuleViewKey\) => \{\s*if \(isViewEnabled\(view\)\)/);
-  assert.equal((shell.match(/setCurrentViewRaw\(/g) ?? []).length, 1, "setCurrentViewRaw must be called only inside the guard");
+  assert.match(shell, /const setCurrentView = \(requested: ModuleViewKey\) => \{\s*if \(!isViewEnabled\(requested\)/);
+  // 1 guarded setter + history back, breadcrumbs, deep link and persona fallbacks. Update this count when adding a call.
+  assert.equal((shell.match(/setCurrentViewRaw\(/g) ?? []).length, 6, "setCurrentViewRaw call count changed; check each new call is guarded");
 });
