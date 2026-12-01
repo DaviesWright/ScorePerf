@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { colors, radii, shadows, space, text } from "../../design-system/tokens";
+import { colors, radii, shadows, space, text, typography } from "../../design-system/tokens";
+import { MetricCard } from "../../design-system/MetricCard";
+import { DataTable, Column } from "../../design-system/DataTable";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
@@ -137,15 +139,23 @@ export function OrganogramView() {
     return (
       <div
         key={emp.id}
+        className={level === 0 ? "org-tree-root" : "org-tree-branch"}
         style={{
-          marginLeft: level === 0 ? 0 : space[5],
           borderLeft: level === 0 ? "none" : `2px solid ${colors.border}`,
-          paddingLeft: level === 0 ? 0 : space[4],
           marginTop: space[3],
         }}
       >
         <div
+          role="button"
+          tabIndex={0}
+          aria-pressed={isSelected}
           onClick={() => setSelectedPerson(emp)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setSelectedPerson(emp);
+            }
+          }}
           style={{
             backgroundColor: isSelected ? colors.indigoSubtle : colors.surface,
             border: `1.5px solid ${isSelected ? colors.indigoAction : matchesFilter ? colors.borderStrong : colors.borderSubtle}`,
@@ -166,15 +176,17 @@ export function OrganogramView() {
             gap: space[3],
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: space[3] }}>
+          <div style={{ display: "flex", alignItems: "center", gap: space[3], minWidth: 0, flex: "1 1 220px" }}>
             {directs.length > 0 ? (
               <button
                 type="button"
+                aria-expanded={!isCollapsed}
                 aria-label={isCollapsed ? `Expand ${emp.name}` : `Collapse ${emp.name}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   toggleCollapse(emp.id);
                 }}
+                onKeyDown={(e) => e.stopPropagation()}
                 style={{
                   width: "28px",
                   height: "28px",
@@ -183,27 +195,31 @@ export function OrganogramView() {
                   backgroundColor: colors.surfaceSubtle,
                   color: colors.textPrimary,
                   fontWeight: 700,
+                  fontSize: typography.sizes.sm,
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 {isCollapsed ? "+" : "−"}
               </button>
             ) : (
               <span
+                aria-hidden="true"
                 style={{
                   width: "28px",
                   height: "28px",
                   borderRadius: "50%",
                   backgroundColor: colors.surfaceSubtle,
                   color: colors.textSecondary,
-                  fontSize: text.micro.fontSize,
+                  fontSize: typography.sizes.xs,
                   fontWeight: 700,
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  flexShrink: 0,
                 }}
               >
                 {emp.firstName[0]}
@@ -211,19 +227,19 @@ export function OrganogramView() {
               </span>
             )}
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: space[2], flexWrap: "wrap" }}>
                 <span style={{ fontSize: text.bodyStrong.fontSize, fontWeight: 700, color: colors.textPrimary }}>
                   {emp.name}
                 </span>
-                <span style={{ fontSize: text.mono.fontSize, fontFamily: "var(--font-mono)", color: colors.textMuted }}>
+                <span style={{ fontSize: typography.sizes.xs, fontFamily: typography.fontMono, color: colors.textMuted }}>
                   {emp.staffId}
                 </span>
                 <Badge variant="neutral" size="sm">
                   {emp.grade} · {emp.architecturalRole}
                 </Badge>
               </div>
-              <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary, marginTop: "2px" }}>
+              <div style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, marginTop: "2px" }}>
                 <strong>{emp.jobTitle}</strong> · {emp.departmentName} ({emp.office})
                 {emp.dottedManagerName && (
                   <span style={{ color: colors.indigoAction, marginLeft: space[2] }}>
@@ -251,13 +267,13 @@ export function OrganogramView() {
             {directs.length > 0 && (
               <span
                 style={{
-                  fontSize: text.micro.fontSize,
+                  fontSize: typography.sizes.xs,
                   fontWeight: 600,
                   padding: "2px 8px",
                   borderRadius: radii.full,
                   backgroundColor: colors.indigoSubtle,
                   color: colors.indigoPrimary,
-                  fontVariantNumeric: "tabular-nums",
+                  ...typography.tabularNums,
                 }}
               >
                 {directs.length} Direct / {totalSubtree} Subtree
@@ -276,36 +292,128 @@ export function OrganogramView() {
   const focusedRootEmployee =
     employees.find((e) => e.id === rootFocusId) || employees[0];
 
+  const directoryColumns: Column<SeedEmployee>[] = [
+    {
+      header: "Staff Member",
+      accessor: (emp) => (
+        <div>
+          <div style={{ fontWeight: 600, color: colors.textPrimary }}>{emp.name}</div>
+          <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
+            <span style={{ fontFamily: typography.fontMono }}>{emp.staffId}</span> · {emp.office}
+          </div>
+        </div>
+      ),
+    },
+    {
+      header: "Department & Position",
+      accessor: (emp) => (
+        <div>
+          <div style={{ fontWeight: 600, color: colors.textPrimary }}>{emp.jobTitle}</div>
+          <div style={{ fontSize: typography.sizes.xs, color: colors.textSecondary }}>{emp.departmentName}</div>
+        </div>
+      ),
+    },
+    {
+      header: "Reports To",
+      accessor: (emp) => (
+        <span style={{ color: colors.textSecondary }}>{emp.managerName || "Board of Directors"}</span>
+      ),
+    },
+    {
+      header: "Role & Experiences",
+      accessor: (emp) => (
+        <div style={{ display: "flex", gap: space[1], flexWrap: "wrap" }}>
+          <Badge variant="neutral" size="sm">{emp.architecturalRole}</Badge>
+          {emp.experiences.map((ex) => (
+            <Badge
+              key={ex}
+              variant={ex === "HRMS" ? "info" : ex === "MSS" ? "okr" : "success"}
+              size="sm"
+            >
+              {ex}
+            </Badge>
+          ))}
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div style={{ padding: `${space[5]} ${space[6]}`, maxWidth: "1360px", margin: "0 auto", display: "flex", flexDirection: "column", gap: space[5] }}>
-      {/* Header Banner */}
+    <div
+      className="org-root"
+      style={{
+        padding: `${space[5]} ${space[6]}`,
+        maxWidth: "1360px",
+        margin: "0 auto",
+        display: "flex",
+        flexDirection: "column",
+        gap: space[5],
+      }}
+    >
+      <style>{`
+        .org-root button:focus-visible,
+        .org-root input:focus-visible,
+        .org-root select:focus-visible,
+        .org-root [role="button"]:focus-visible {
+          outline: 2px solid ${colors.borderFocus};
+          outline-offset: 2px;
+        }
+        .org-split {
+          display: grid;
+          grid-template-columns: 1.65fr 1fr;
+          gap: ${space[4]};
+          align-items: start;
+        }
+        .org-inspector {
+          position: sticky;
+          top: 5rem;
+        }
+        .org-tree-branch {
+          margin-left: ${space[5]};
+          padding-left: ${space[4]};
+        }
+        @media (max-width: 1023px) {
+          .org-split {
+            grid-template-columns: 1fr;
+          }
+          .org-inspector {
+            position: static;
+          }
+        }
+        @media (max-width: 639px) {
+          .org-root {
+            padding: 1rem !important;
+          }
+          .org-tree-branch {
+            margin-left: 10px;
+            padding-left: 10px;
+          }
+        }
+      `}</style>
+
+      {/* Header */}
       <div
         style={{
-          backgroundColor: colors.surface,
-          border: `1px solid ${colors.border}`,
-          borderRadius: radii.md,
-          padding: space[4],
-          boxShadow: shadows.sm,
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "flex-start",
+          alignItems: "center",
           flexWrap: "wrap",
-          gap: space[4],
+          gap: space[3],
         }}
       >
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: space[2], flexWrap: "wrap" }}>
-            <Icons.GitBranch size={22} color={colors.indigoAction} />
-            <h1 style={{ fontSize: text.h1.fontSize, fontWeight: text.h1.fontWeight, color: colors.textPrimary, margin: 0 }}>
-              Enterprise Organogram &amp; Reporting-Line Hierarchy
-            </h1>
-            <Badge variant="info" size="sm">
-              {employees.length} Employees · {SEEDED_DEPARTMENTS.length} Departments · 5 Levels
-            </Badge>
-          </div>
-          <p style={{ fontSize: text.body.fontSize, color: colors.textSecondary, margin: `${space[1]} 0 0 0` }}>
-            Interactive reporting-line graph mapping every staff member to their department, position, manager, subtree scope, and Three-Experience contexts (ESS · MSS · HRMS).
-          </p>
+        <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
+          <Icons.GitBranch size={22} color={colors.indigoAction} />
+          <h1
+            style={{
+              fontSize: typography.sizes.xl,
+              fontWeight: typography.weights.bold,
+              color: colors.textPrimary,
+              letterSpacing: "-0.02em",
+              margin: 0,
+            }}
+          >
+            Organogram
+          </h1>
         </div>
 
         <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
@@ -341,54 +449,35 @@ export function OrganogramView() {
       </div>
 
       {/* KPI Strip: Three-Experience & Hierarchy Coverage */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: space[3], fontVariantNumeric: "tabular-nums" }}>
-        <div style={{ backgroundColor: colors.surface, padding: space[3], borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
-          <div style={{ fontSize: text.micro.fontSize, fontWeight: 600, color: colors.textMuted, textTransform: "uppercase" }}>
-            Total Seeded Headcount
-          </div>
-          <div style={{ fontSize: text.h1.fontSize, fontWeight: 700, color: colors.indigoPrimary, marginTop: "2px" }}>
-            {employees.length} FTEs
-          </div>
-          <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary }}>
-            Across {SEEDED_DEPARTMENTS.length} departments &amp; 3 hubs
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: colors.surface, padding: space[3], borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
-          <div style={{ fontSize: text.micro.fontSize, fontWeight: 600, color: colors.textMuted, textTransform: "uppercase" }}>
-            ESS (Employee Self-Service)
-          </div>
-          <div style={{ fontSize: text.h1.fontSize, fontWeight: 700, color: colors.emeraldDark, marginTop: "2px" }}>
-            {essCount} / {employees.length} (100%)
-          </div>
-          <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary }}>
-            Every staff member holds ESS (SELF scope)
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: colors.surface, padding: space[3], borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
-          <div style={{ fontSize: text.micro.fontSize, fontWeight: 600, color: colors.textMuted, textTransform: "uppercase" }}>
-            MSS (Manager Self-Service)
-          </div>
-          <div style={{ fontSize: text.h1.fontSize, fontWeight: 700, color: colors.indigoAction, marginTop: "2px" }}>
-            {mssCount} Managers
-          </div>
-          <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary }}>
-            Division Heads, Dept Heads &amp; Squad Leads
-          </div>
-        </div>
-
-        <div style={{ backgroundColor: colors.surface, padding: space[3], borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
-          <div style={{ fontSize: text.micro.fontSize, fontWeight: 600, color: colors.textMuted, textTransform: "uppercase" }}>
-            HRMS (Governance &amp; Exec)
-          </div>
-          <div style={{ fontSize: text.h1.fontSize, fontWeight: 700, color: colors.textPrimary, marginTop: "2px" }}>
-            {hrmsCount} Staff
-          </div>
-          <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary }}>
-            Super Admin, HR Manager, HR Officers &amp; Execs
-          </div>
-        </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: space[3] }}>
+        <MetricCard
+          label="Total Seeded Headcount"
+          value={`${employees.length} FTEs`}
+          subtext={`Across ${SEEDED_DEPARTMENTS.length} departments & 3 hubs`}
+          variant="indigo"
+          icon={<Icons.Users size={16} />}
+        />
+        <MetricCard
+          label="ESS (Employee Self-Service)"
+          value={`${essCount} / ${employees.length}`}
+          subtext="Every staff member holds ESS (SELF scope)"
+          variant="emerald"
+          icon={<Icons.ShieldCheck size={16} />}
+        />
+        <MetricCard
+          label="MSS (Manager Self-Service)"
+          value={`${mssCount}`}
+          subtext="Division Heads, Dept Heads & Squad Leads"
+          variant="indigo"
+          icon={<Icons.GitBranch size={16} />}
+        />
+        <MetricCard
+          label="HRMS (Governance & Exec)"
+          value={`${hrmsCount}`}
+          subtext="Super Admin, HR Manager, HR Officers & Execs"
+          variant="peach"
+          icon={<Icons.Briefcase size={16} />}
+        />
       </div>
 
       {/* Filter & Navigation Controls Bar */}
@@ -405,19 +494,24 @@ export function OrganogramView() {
           gap: space[3],
         }}
       >
-        <div style={{ display: "flex", gap: space[2], alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: space[2], alignItems: "center", flexWrap: "wrap", flex: "1 1 280px", minWidth: 0 }}>
           <input
             type="text"
+            aria-label="Search by name, title, ID, or role"
             placeholder="Search by name, title, ID, or role..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             style={{
               height: "36px",
-              width: "240px",
+              flex: "1 1 200px",
+              maxWidth: "100%",
+              minWidth: 0,
               padding: `0 ${space[3]}`,
               borderRadius: radii.sm,
               border: `1px solid ${colors.border}`,
-              fontSize: text.body.fontSize,
+              fontSize: typography.sizes.sm,
+              color: colors.textPrimary,
+              backgroundColor: colors.surface,
             }}
           />
 
@@ -427,10 +521,14 @@ export function OrganogramView() {
             onChange={(e) => setSelectedDepartment(e.target.value)}
             style={{
               height: "36px",
+              flex: "1 1 180px",
+              maxWidth: "100%",
+              minWidth: 0,
               padding: `0 ${space[2]}`,
               borderRadius: radii.sm,
               border: `1px solid ${colors.border}`,
-              fontSize: text.body.fontSize,
+              fontSize: typography.sizes.sm,
+              color: colors.textPrimary,
               backgroundColor: colors.surface,
             }}
           >
@@ -448,10 +546,14 @@ export function OrganogramView() {
             onChange={(e) => setSelectedExperience(e.target.value as ExperienceContext | "ALL")}
             style={{
               height: "36px",
+              flex: "1 1 160px",
+              maxWidth: "100%",
+              minWidth: 0,
               padding: `0 ${space[2]}`,
               borderRadius: radii.sm,
               border: `1px solid ${colors.border}`,
-              fontSize: text.body.fontSize,
+              fontSize: typography.sizes.sm,
+              color: colors.textPrimary,
               backgroundColor: colors.surface,
             }}
           >
@@ -468,13 +570,16 @@ export function OrganogramView() {
               onChange={(e) => setRootFocusId(Number(e.target.value))}
               style={{
                 height: "36px",
+                flex: "1 1 220px",
+                maxWidth: "100%",
+                minWidth: 0,
                 padding: `0 ${space[2]}`,
                 borderRadius: radii.sm,
                 border: `1px solid ${colors.indigoAction}`,
                 backgroundColor: colors.indigoSubtle,
                 color: colors.indigoPrimary,
                 fontWeight: 600,
-                fontSize: text.body.fontSize,
+                fontSize: typography.sizes.sm,
               }}
             >
               <option value={1}>Root: Paa Kwesi Barnes (Full Company · 54)</option>
@@ -490,7 +595,7 @@ export function OrganogramView() {
         </div>
 
         {viewMode === "tree" && (
-          <div style={{ display: "flex", gap: space[2] }}>
+          <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
             <Button variant="outline" size="sm" onClick={expandAll}>
               Expand All Levels
             </Button>
@@ -502,10 +607,11 @@ export function OrganogramView() {
       </div>
 
       {/* Main Content Split: Tree / Matrix (Left) + Selected Node Inspector (Right) */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.65fr 1fr", gap: space[4], alignItems: "start" }}>
+      <div className="org-split">
         {viewMode === "flowchart" ? (
           <div
             style={{
+              minWidth: 0,
               backgroundColor: colors.surface,
               border: `1px solid ${colors.border}`,
               borderRadius: radii.md,
@@ -514,8 +620,18 @@ export function OrganogramView() {
             }}
           >
             <div style={{ textAlign: "center", marginBottom: "1rem" }}>
-              <div style={{ display: "inline-block", padding: "0.65rem 1.25rem", borderRadius: radii.md, backgroundColor: colors.indigoPrimary, color: "#ffffff", fontWeight: 700, fontSize: 13 }}>
-                Level 1 · Company: Senrab ConsulTech (54 Active Staff)
+              <div
+                style={{
+                  display: "inline-block",
+                  padding: "0.65rem 1.25rem",
+                  borderRadius: radii.md,
+                  backgroundColor: colors.indigoPrimary,
+                  color: colors.textInverse,
+                  fontWeight: 700,
+                  fontSize: typography.sizes.sm,
+                }}
+              >
+                Level 1 · Company: Senrab ConsulTech ({employees.length} Active Staff)
               </div>
               <div style={{ width: 2, height: 18, backgroundColor: colors.borderStrong, margin: "0 auto" }} />
             </div>
@@ -524,15 +640,17 @@ export function OrganogramView() {
                 const deptStaff = employees.filter((e) => e.departmentName === dept.name);
                 const teams = Array.from(new Set(deptStaff.map((e) => e.teamName)));
                 return (
-                  <div key={dept.id} style={{ border: `1px solid ${colors.indigoBorder}`, borderTop: `3px solid ${colors.indigoAction}`, borderRadius: radii.md, padding: "0.75rem", backgroundColor: "#f8fafc" }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: colors.indigoAction }}>LEVEL 2 · DEPARTMENT</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: colors.textPrimary }}>{dept.name}</div>
-                    <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>Head: {dept.headName} · {deptStaff.length} staff</div>
+                  <div key={dept.id} style={{ border: `1px solid ${colors.indigoBorder}`, borderTop: `3px solid ${colors.indigoAction}`, borderRadius: radii.md, padding: "0.75rem", backgroundColor: colors.surfaceSubtle }}>
+                    <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.indigoAction }}>LEVEL 2 · DEPARTMENT</div>
+                    <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>{dept.name}</div>
+                    <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, marginTop: 2, ...typography.tabularNums }}>
+                      Head: {dept.headName} · {deptStaff.length} staff
+                    </div>
                     {orgDepthLevel === 3 && (
                       <div style={{ marginTop: 8, paddingTop: 6, borderTop: `1px dashed ${colors.border}`, display: "grid", gap: 4 }}>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: colors.textMuted }}>LEVEL 3 · TEAMS</div>
+                        <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textMuted }}>LEVEL 3 · TEAMS</div>
                         {teams.map((tm) => (
-                          <div key={tm} style={{ fontSize: 11, padding: "2px 6px", borderRadius: radii.sm, backgroundColor: "#ffffff", border: `1px solid ${colors.border}` }}>
+                          <div key={tm} style={{ fontSize: typography.sizes.xs, padding: "3px 8px", borderRadius: radii.sm, backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}>
                             {tm}
                           </div>
                         ))}
@@ -546,6 +664,7 @@ export function OrganogramView() {
         ) : viewMode === "tree" ? (
           <div
             style={{
+              minWidth: 0,
               backgroundColor: colors.surface,
               border: `1px solid ${colors.border}`,
               borderRadius: radii.md,
@@ -553,77 +672,21 @@ export function OrganogramView() {
               boxShadow: shadows.sm,
             }}
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: space[2] }}>
-              <h2 style={{ fontSize: text.h3.fontSize, fontWeight: 600, color: colors.textPrimary, margin: 0 }}>
-                Reporting-Line Hierarchy ({focusedRootEmployee.name})
-              </h2>
-              <span style={{ fontSize: text.small.fontSize, color: colors.textMuted }}>
-                Click any node to inspect reporting chain &amp; Three-Experience scope
-              </span>
-            </div>
+            <h2 style={{ fontSize: text.h3.fontSize, fontWeight: 600, color: colors.textPrimary, margin: `0 0 ${space[2]} 0` }}>
+              Reporting-Line Hierarchy ({focusedRootEmployee.name})
+            </h2>
             {renderTreeNode(focusedRootEmployee, 0)}
           </div>
         ) : (
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              borderRadius: radii.md,
-              overflow: "hidden",
-              boxShadow: shadows.sm,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: text.body.fontSize, fontVariantNumeric: "tabular-nums" }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: space[3], fontSize: text.small.fontSize, color: colors.textSecondary }}>STAFF MEMBER</th>
-                  <th style={{ padding: space[3], fontSize: text.small.fontSize, color: colors.textSecondary }}>DEPARTMENT &amp; POSITION</th>
-                  <th style={{ padding: space[3], fontSize: text.small.fontSize, color: colors.textSecondary }}>REPORTS TO</th>
-                  <th style={{ padding: space[3], fontSize: text.small.fontSize, color: colors.textSecondary }}>ROLE &amp; EXPERIENCES</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEmployees.map((emp) => (
-                  <tr
-                    key={emp.id}
-                    onClick={() => setSelectedPerson(emp)}
-                    style={{
-                      borderBottom: `1px solid ${colors.borderSubtle}`,
-                      backgroundColor: selectedPerson?.id === emp.id ? colors.indigoSubtle : "transparent",
-                      cursor: "pointer",
-                    }}
-                  >
-                    <td style={{ padding: space[3] }}>
-                      <div style={{ fontWeight: 600, color: colors.textPrimary }}>{emp.name}</div>
-                      <div style={{ fontSize: text.small.fontSize, color: colors.textMuted }}>
-                        {emp.staffId} · {emp.office}
-                      </div>
-                    </td>
-                    <td style={{ padding: space[3] }}>
-                      <div style={{ fontWeight: 600 }}>{emp.jobTitle}</div>
-                      <div style={{ fontSize: text.small.fontSize, color: colors.textSecondary }}>{emp.departmentName}</div>
-                    </td>
-                    <td style={{ padding: space[3], color: colors.textSecondary }}>
-                      {emp.managerName || "Board of Directors"}
-                    </td>
-                    <td style={{ padding: space[3] }}>
-                      <div style={{ display: "flex", gap: space[1], flexWrap: "wrap" }}>
-                        <Badge variant="neutral" size="sm">{emp.architecturalRole}</Badge>
-                        {emp.experiences.map((ex) => (
-                          <Badge
-                            key={ex}
-                            variant={ex === "HRMS" ? "info" : ex === "MSS" ? "okr" : "success"}
-                            size="sm"
-                          >
-                            {ex}
-                          </Badge>
-                        ))}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div style={{ minWidth: 0 }}>
+            <DataTable<SeedEmployee>
+              columns={directoryColumns}
+              data={filteredEmployees}
+              keyExtractor={(emp) => emp.id}
+              selectedKey={selectedPerson?.id}
+              onRowClick={(emp) => setSelectedPerson(emp)}
+              emptyMessage="No matching staff members."
+            />
           </div>
         )}
 
@@ -634,23 +697,23 @@ export function OrganogramView() {
           const perf = perfByEmpId.get(selectedPerson.id);
           return (
             <div
+              className="org-inspector"
               style={{
+                minWidth: 0,
                 backgroundColor: colors.surface,
                 border: `1px solid ${colors.border}`,
                 borderRadius: radii.md,
                 padding: space[4],
                 boxShadow: shadows.sm,
-                position: "sticky",
-                top: "5rem",
                 display: "flex",
                 flexDirection: "column",
                 gap: space[3],
               }}
             >
               <div style={{ borderBottom: `1px solid ${colors.borderSubtle}`, paddingBottom: space[3] }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: space[2], flexWrap: "wrap" }}>
                   <div>
-                    <span style={{ fontSize: text.mono.fontSize, fontFamily: "var(--font-mono)", color: colors.indigoAction, fontWeight: 700 }}>
+                    <span style={{ fontSize: typography.sizes.xs, fontFamily: typography.fontMono, color: colors.indigoAction, fontWeight: 700 }}>
                       {selectedPerson.staffId} · Grade {selectedPerson.grade}
                     </span>
                     <h3 style={{ fontSize: text.h2.fontSize, fontWeight: 700, color: colors.textPrimary, margin: "2px 0" }}>
@@ -664,47 +727,47 @@ export function OrganogramView() {
                 </div>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: space[2], fontSize: text.small.fontSize }}>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: space[2], fontSize: typography.sizes.xs, ...typography.tabularNums }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Department:</span>
-                  <strong>{selectedPerson.departmentName}</strong>
+                  <strong style={{ textAlign: "right" }}>{selectedPerson.departmentName}</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Squad / Team:</span>
-                  <strong>{selectedPerson.teamName}</strong>
+                  <strong style={{ textAlign: "right" }}>{selectedPerson.teamName}</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Solid-Line Manager:</span>
-                  <strong>{selectedPerson.managerName || "Board of Directors (Root)"}</strong>
+                  <strong style={{ textAlign: "right" }}>{selectedPerson.managerName || "Board of Directors (Root)"}</strong>
                 </div>
                 {selectedPerson.dottedManagerName && (
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                     <span style={{ color: colors.textMuted }}>Dotted-Line Matrix Lead:</span>
-                    <strong style={{ color: colors.indigoAction }}>{selectedPerson.dottedManagerName}</strong>
+                    <strong style={{ color: colors.indigoAction, textAlign: "right" }}>{selectedPerson.dottedManagerName}</strong>
                   </div>
                 )}
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Architectural Role:</span>
-                  <strong>{selectedPerson.architecturalRole}</strong>
+                  <strong style={{ textAlign: "right" }}>{selectedPerson.architecturalRole}</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Assigned Experiences:</span>
-                  <strong>{selectedPerson.experiences.join(" + ")} (Scope: {selectedPerson.scopeType})</strong>
+                  <strong style={{ textAlign: "right" }}>{selectedPerson.experiences.join(" + ")} (Scope: {selectedPerson.scopeType})</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Resolved Reporting Subtree:</span>
-                  <strong>{directs.length} Direct · {totalSub} Total Reports</strong>
+                  <strong style={{ textAlign: "right" }}>{directs.length} Direct · {totalSub} Total Reports</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                   <span style={{ color: colors.textMuted }}>Leave Balance (FY2026):</span>
-                  <strong>
+                  <strong style={{ textAlign: "right" }}>
                     {selectedPerson.annualAvailable}d avail / {selectedPerson.annualEntitlement}d ({selectedPerson.annualUsed}d used)
                   </strong>
                 </div>
                 {perf && (
-                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: space[2] }}>
                     <span style={{ color: colors.textMuted }}>Latest Appraisal ({perf.framework}):</span>
-                    <strong style={{ color: colors.emeraldDark }}>
+                    <strong style={{ color: colors.emeraldDark, textAlign: "right" }}>
                       {perf.normalizedScore}/100 ({perf.ratingBand})
                     </strong>
                   </div>
@@ -713,7 +776,7 @@ export function OrganogramView() {
 
               {directs.length > 0 && (
                 <div style={{ borderTop: `1px solid ${colors.borderSubtle}`, paddingTop: space[3] }}>
-                  <div style={{ fontSize: text.micro.fontSize, fontWeight: 700, color: colors.textMuted, textTransform: "uppercase", marginBottom: space[2] }}>
+                  <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textMuted, textTransform: "uppercase", marginBottom: space[2] }}>
                     Direct Reports ({directs.length})
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: space[1] }}>
@@ -728,16 +791,18 @@ export function OrganogramView() {
                           borderRadius: radii.sm,
                           border: `1px solid ${colors.borderSubtle}`,
                           backgroundColor: colors.surfaceSubtle,
-                          fontSize: text.small.fontSize,
+                          fontSize: typography.sizes.xs,
+                          color: colors.textPrimary,
                           cursor: "pointer",
                           display: "flex",
                           justifyContent: "space-between",
+                          gap: space[2],
                         }}
                       >
                         <span>
                           <strong>{d.name}</strong> · {d.jobTitle}
                         </span>
-                        <span style={{ color: colors.indigoAction }}>{d.experiences.join("/")}</span>
+                        <span style={{ color: colors.indigoAction, flexShrink: 0 }}>{d.experiences.join("/")}</span>
                       </button>
                     ))}
                   </div>
