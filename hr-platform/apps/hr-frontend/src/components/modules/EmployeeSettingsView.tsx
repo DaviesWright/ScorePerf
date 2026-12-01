@@ -140,14 +140,83 @@ export const EmployeeSettingsView: React.FC = () => {
   ]);
 
   // 3. Contract Types State
-  const [contractTypes] = useState([
-    { id: "ct_1", name: "Full-Time Permanent", noticePeriod: "3 Months", probation: "6 Months", autoConvert: false, benefits: "Full Medical + Tier 1/2 Pension" },
-    { id: "ct_2", name: "Fixed-Term Contract", noticePeriod: "1 Month", probation: "3 Months", autoConvert: false, benefits: "Statutory Holiday + Pension" },
-    { id: "ct_3", name: "Probationary Contract", noticePeriod: "2 Weeks", probation: "3 Months", autoConvert: true, benefits: "Base Salary + Equipment" },
-    { id: "ct_4", name: "Contingent / Advisory Consultant", noticePeriod: "14 Days", probation: "None", autoConvert: false, benefits: "Gross Withholding Tax (No Leave)" },
-    { id: "ct_5", name: "Graduate Trainee / Intern", noticePeriod: "1 Month", probation: "3 Months", autoConvert: true, benefits: "Living Stipend + Health Cover" },
-    { id: "ct_6", name: "Executive / C-Suite", noticePeriod: "6 Months", probation: "None", autoConvert: false, benefits: "Executive Car + Shares + Full Health" },
-  ]);
+  interface ContractTypeRecord {
+    id: string;
+    name: string;
+    noticePeriod: string;
+    probation: string;
+    autoConvert: boolean;
+    benefits: string;
+    statutoryEntitlements?: string;
+  }
+  const DEFAULT_CONTRACT_TYPES: ContractTypeRecord[] = [
+    { id: "ct_1", name: "Full-Time Permanent", noticePeriod: "3 Months", probation: "6 Months", autoConvert: false, benefits: "Full Medical + Tier 1/2 Pension", statutoryEntitlements: "20 Days Annual Leave + Public Holidays" },
+    { id: "ct_2", name: "Fixed-Term Contract", noticePeriod: "1 Month", probation: "3 Months", autoConvert: false, benefits: "Statutory Holiday + Pension", statutoryEntitlements: "Pro-rata Statutory Leave" },
+    { id: "ct_3", name: "Probationary Contract", noticePeriod: "2 Weeks", probation: "3 Months", autoConvert: true, benefits: "Base Salary + Equipment", statutoryEntitlements: "Statutory Sick & Public Holidays" },
+    { id: "ct_4", name: "Contingent / Advisory Consultant", noticePeriod: "14 Days", probation: "None", autoConvert: false, benefits: "Gross Withholding Tax (No Leave)", statutoryEntitlements: "Independent Contractor Terms" },
+    { id: "ct_5", name: "Graduate Trainee / Intern", noticePeriod: "1 Month", probation: "3 Months", autoConvert: true, benefits: "Living Stipend + Health Cover", statutoryEntitlements: "15 Days Annual Leave" },
+    { id: "ct_6", name: "Executive / C-Suite", noticePeriod: "6 Months", probation: "None", autoConvert: false, benefits: "Executive Car + Shares + Full Health", statutoryEntitlements: "28 Days Executive Leave + Sabbatical" },
+  ];
+  const [contractTypes, setContractTypes] = useState<ContractTypeRecord[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("scoreview_contract_types_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw) as ContractTypeRecord[];
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return DEFAULT_CONTRACT_TYPES;
+  });
+  const [contractForm, setContractForm] = useState<ContractTypeRecord | null>(null);
+  const [editingContractId, setEditingContractId] = useState<string | null>(null);
+
+  const openContractForm = (ct: ContractTypeRecord | null) => {
+    setEditingContractId(ct ? ct.id : null);
+    setContractForm(
+      ct
+        ? { ...ct }
+        : {
+            id: "",
+            name: "",
+            noticePeriod: "1 Month",
+            probation: "3 Months",
+            autoConvert: false,
+            benefits: "",
+            statutoryEntitlements: "",
+          },
+    );
+  };
+
+  const saveContractForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!contractForm || !contractForm.name.trim()) return;
+    const record: ContractTypeRecord = {
+      ...contractForm,
+      name: contractForm.name.trim(),
+      noticePeriod: contractForm.noticePeriod.trim() || "1 Month",
+      probation: contractForm.probation.trim() || "None",
+      benefits: contractForm.benefits.trim() || "Standard Statutory Benefits",
+      statutoryEntitlements: contractForm.statutoryEntitlements?.trim() || "",
+    };
+    const next = editingContractId
+      ? contractTypes.map((c) => (c.id === editingContractId ? { ...record, id: editingContractId } : c))
+      : [...contractTypes, { ...record, id: `ct_${Date.now()}` }];
+    setContractTypes(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("scoreview_contract_types_v1", JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    showNotification(editingContractId ? `Updated contract template: ${record.name}` : `Created new contract template: ${record.name}`);
+    setContractForm(null);
+    setEditingContractId(null);
+  };
 
   // 4. Contract Expiry Reminder State
   const [expiryReminders, setExpiryReminders] = useState({
@@ -901,13 +970,31 @@ export const EmployeeSettingsView: React.FC = () => {
           {/* TAB 3: Employee Contract Types */}
           {activeTab === "employee_contract_tab" && (
             <div>
-              <div style={{ borderBottom: `1px solid ${colors.border}`, paddingBottom: "1rem", marginBottom: "1.5rem" }}>
-                <h2 style={{ fontSize: typography.sizes.lg, margin: "0 0 0.35rem 0", color: colors.textPrimary }}>
-                  Employee Contract Types & Terms
-                </h2>
-                <p style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, margin: 0 }}>
-                  Standardized legal contracts, default notice period windows, statutory entitlements, and probation rules.
-                </p>
+              <div style={{ borderBottom: `1px solid ${colors.border}`, paddingBottom: "1rem", marginBottom: "1.5rem", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
+                <div>
+                  <h2 style={{ fontSize: typography.sizes.lg, margin: "0 0 0.35rem 0", color: colors.textPrimary }}>
+                    Employee Contract Types &amp; Terms
+                  </h2>
+                  <p style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, margin: 0 }}>
+                    Standardized legal contracts, default notice period windows, statutory entitlements, and probation rules.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openContractForm(null)}
+                  style={{
+                    padding: "0.5rem 0.95rem",
+                    borderRadius: radii.md,
+                    border: "none",
+                    backgroundColor: colors.indigoAction,
+                    color: colors.textInverse,
+                    fontSize: typography.sizes.xs,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  + New Contract Template
+                </button>
               </div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
@@ -929,14 +1016,19 @@ export const EmployeeSettingsView: React.FC = () => {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
                         <span style={{ fontWeight: 600, fontSize: typography.sizes.base, color: colors.textPrimary }}>{ct.name}</span>
                         {ct.autoConvert && (
-                          <span style={{ fontSize: "0.7rem", backgroundColor: colors.emeraldSubtle, color: colors.emeraldDark, padding: "0.15rem 0.5rem", borderRadius: radii.full, fontWeight: 600 }}>
+                          <span style={{ fontSize: "0.75rem", backgroundColor: colors.emeraldSubtle, color: colors.emeraldDark, padding: "0.15rem 0.5rem", borderRadius: radii.full, fontWeight: 600 }}>
                             Auto-Converts
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, marginBottom: "0.5rem" }}>
+                      <div style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, marginBottom: "0.35rem" }}>
                         Benefits: {ct.benefits}
                       </div>
+                      {ct.statutoryEntitlements && (
+                        <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, marginBottom: "0.5rem" }}>
+                          Statutory: {ct.statutoryEntitlements}
+                        </div>
+                      )}
                       <div style={{ display: "flex", gap: "1.5rem", fontSize: typography.sizes.xs, color: colors.textPrimary }}>
                         <div><strong>Notice:</strong> {ct.noticePeriod}</div>
                         <div><strong>Probation:</strong> {ct.probation}</div>
@@ -945,22 +1037,115 @@ export const EmployeeSettingsView: React.FC = () => {
 
                     <div style={{ display: "flex", justifyContent: "flex-end", borderTop: `1px solid ${colors.border}`, paddingTop: "0.6rem" }}>
                       <button
-                        onClick={() => showNotification(`Updated contract template: ${ct.name}`)}
+                        type="button"
+                        onClick={() => openContractForm(ct)}
                         style={{
                           background: "none",
                           border: "none",
                           color: colors.indigoAction,
-                          fontSize: "0.75rem",
+                          fontSize: typography.sizes.xs,
                           fontWeight: 600,
                           cursor: "pointer",
                         }}
                       >
-                        Edit Terms & Template →
+                        Edit Terms &amp; Template →
                       </button>
                     </div>
                   </div>
                 ))}
               </div>
+
+              {contractForm && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={editingContractId ? "Edit Contract Template" : "Create Contract Template"}
+                  onClick={() => setContractForm(null)}
+                  style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15, 23, 42, 0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 60, padding: "1rem" }}
+                >
+                  <form
+                    onSubmit={saveContractForm}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ backgroundColor: colors.surface, borderRadius: radii.lg, border: `1px solid ${colors.border}`, padding: "1.5rem", width: "min(560px, 94vw)", maxHeight: "90vh", overflowY: "auto", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.9rem" }}
+                  >
+                    <h3 style={{ gridColumn: "1 / -1", margin: 0, fontSize: typography.sizes.lg, color: colors.textPrimary }}>
+                      {editingContractId ? "Edit Contract Template" : "New Contract Template"}
+                    </h3>
+
+                    <label style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: typography.sizes.xs, color: colors.textSecondary, fontWeight: 600 }}>
+                      Contract Type Name
+                      <input
+                        required
+                        placeholder="e.g. Fixed-Term Specialist"
+                        value={contractForm.name}
+                        onChange={(e) => setContractForm({ ...contractForm, name: e.target.value })}
+                        style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm }}
+                      />
+                    </label>
+
+                    <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: typography.sizes.xs, color: colors.textSecondary, fontWeight: 600 }}>
+                      Default Notice Period
+                      <input
+                        required
+                        placeholder="e.g. 1 Month"
+                        value={contractForm.noticePeriod}
+                        onChange={(e) => setContractForm({ ...contractForm, noticePeriod: e.target.value })}
+                        style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm }}
+                      />
+                    </label>
+
+                    <label style={{ display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: typography.sizes.xs, color: colors.textSecondary, fontWeight: 600 }}>
+                      Probation Period
+                      <input
+                        required
+                        placeholder="e.g. 3 Months or None"
+                        value={contractForm.probation}
+                        onChange={(e) => setContractForm({ ...contractForm, probation: e.target.value })}
+                        style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm }}
+                      />
+                    </label>
+
+                    <label style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: typography.sizes.xs, color: colors.textSecondary, fontWeight: 600 }}>
+                      Benefits &amp; Coverage
+                      <input
+                        required
+                        placeholder="e.g. Full Medical + Tier 1/2 Pension"
+                        value={contractForm.benefits}
+                        onChange={(e) => setContractForm({ ...contractForm, benefits: e.target.value })}
+                        style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm }}
+                      />
+                    </label>
+
+                    <label style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: typography.sizes.xs, color: colors.textSecondary, fontWeight: 600 }}>
+                      Statutory Entitlements
+                      <input
+                        placeholder="e.g. 20 Days Annual Leave + Statutory Holidays"
+                        value={contractForm.statutoryEntitlements ?? ""}
+                        onChange={(e) => setContractForm({ ...contractForm, statutoryEntitlements: e.target.value })}
+                        style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm }}
+                      />
+                    </label>
+
+                    <label style={{ gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: "0.5rem", fontSize: typography.sizes.sm, color: colors.textPrimary, cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={contractForm.autoConvert}
+                        onChange={(e) => setContractForm({ ...contractForm, autoConvert: e.target.checked })}
+                      />
+                      <span>Auto-convert to permanent upon successful probation</span>
+                    </label>
+
+                    <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end", gap: "0.6rem", marginTop: "0.25rem" }}>
+                      <button type="button" onClick={() => setContractForm(null)} style={{ padding: "0.45rem 0.9rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, backgroundColor: colors.surface, cursor: "pointer", fontSize: typography.sizes.sm }}>
+                        Cancel
+                      </button>
+                      <button type="submit" style={{ padding: "0.45rem 0.9rem", borderRadius: radii.md, border: "none", backgroundColor: colors.indigoAction, color: colors.textInverse, cursor: "pointer", fontSize: typography.sizes.sm, fontWeight: 600 }}>
+                        {editingContractId ? "Save Template" : "Create Template"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
             </div>
           )}
 
