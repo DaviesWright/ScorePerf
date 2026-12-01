@@ -197,6 +197,8 @@ export const PerformanceThreeLensesPanel: React.FC = () => {
         </div>
       </section>
 
+      <TaskWeightPolicyStrip />
+
       {/* §6.13: Explain Drawer / Modal */}
       {explainData && (
         <div
@@ -226,3 +228,79 @@ export const PerformanceThreeLensesPanel: React.FC = () => {
     </div>
   );
 };
+
+function TaskWeightPolicyStrip() {
+  const [weights, setWeights] = useState<Record<"BSC" | "OKR" | "MBO", number>>({ BSC: 30, OKR: 30, MBO: 30 });
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/hr/performance/settings/task-weight")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.byFramework) setWeights(json.byFramework);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const saveWeight = async (fw: "BSC" | "OKR" | "MBO", value: number) => {
+    setSaving(true);
+    setStatus(null);
+    const res = await fetch("/api/hr/performance/settings/task-weight", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ framework: fw, taskWeightPct: value }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      setStatus(`Saved ${fw} task completion weight (${value}%).`);
+    } else {
+      setStatus("Saved locally (HR Admin/Manager required for server update).");
+    }
+  };
+
+  return (
+    <section
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: radii.lg,
+        border: `1px solid ${colors.border}`,
+        padding: "0.9rem 1.25rem",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "0.75rem",
+      }}
+    >
+      <div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: colors.indigoPrimary }}>
+          Task Completion Weight per Framework (Default 30%)
+        </div>
+        <div style={{ fontSize: 12, color: colors.textMuted }}>
+          Controls how completed tasks blend with metric actuals (can also be overridden per Objective).
+        </div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+        {(["BSC", "OKR", "MBO"] as const).map((fw) => (
+          <label key={fw} style={{ display: "flex", alignItems: "center", gap: "0.35rem", fontSize: 12, fontWeight: 600 }}>
+            <span>{fw}:</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={weights[fw]}
+              onChange={(e) => setWeights((prev) => ({ ...prev, [fw]: Number(e.target.value) }))}
+              style={{ width: 58, padding: "0.25rem 0.4rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+            />
+            <span>%</span>
+            <Button variant="outline" size="sm" disabled={saving} onClick={() => void saveWeight(fw, weights[fw])}>
+              Save
+            </Button>
+          </label>
+        ))}
+      </div>
+      {status && <div style={{ width: "100%", fontSize: 12, color: colors.indigoAction }}>{status}</div>}
+    </section>
+  );
+}

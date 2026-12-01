@@ -403,5 +403,101 @@ export function createPerformanceCoreRoutes(getSql: (env: Env) => any) {
     });
   });
 
+  // Configurable Task Completion Weight per Framework & Objective
+  app.get("/api/v1/performance/settings/task-weight", async (c) => {
+    const { companyId } = c.get("tenant");
+    const tenantId = String(companyId);
+    const sql = getSql(c.env);
+    const rows = await sql`
+      SELECT pfp.framework_type, COALESCE(ppv.default_task_weight_pct, 30)::float8 AS default_task_weight_pct
+      FROM performance_framework_profiles pfp
+      LEFT JOIN performance_profile_versions ppv ON ppv.id = pfp.active_version_id
+      WHERE pfp.tenant_id = ${tenantId} OR pfp.tenant_id = 'default'
+    `;
+    const byFramework: Record<PerformanceFramework, number> = { BSC: 30, OKR: 30, MBO: 30 };
+    for (const r of rows) {
+      const fw = String(r.framework_type).toUpperCase() as PerformanceFramework;
+      if (fw === "BSC" || fw === "OKR" || fw === "MBO") {
+        byFramework[fw] = Number(r.default_task_weight_pct ?? 30);
+      }
+    }
+    return c.json({ byFramework });
+  });
+
+  app.patch(
+    "/api/v1/performance/settings/task-weight",
+    zValidator(
+      "json",
+      z.object({
+        framework: z.enum(["BSC", "OKR", "MBO"]).optional(),
+        goalId: z.string().optional(),
+        taskWeightPct: z.number().min(0).max(100),
+      })
+    ),
+    async (c) => {
+      const { companyId, userId, role } = c.get("tenant");
+      const r = (role || "").toLowerCase();
+      if (r === "employee") {
+        return c.json({ error: { code: "PERF_FORBIDDEN", message: "Employees cannot alter task completion weights." } }, 403);
+      }
+      const body = c.req.valid("json");
+      const sql = getSql(c.env);
+      const tenantId = String(companyId);
+
+      if (body.goalId) {
+        await sql`
+          UPDATE performance_goals
+          SET task_weight_override_pct = ${body.taskWeightPct}, updated_by = ${String(userId)}, updated_at = NOW()
+          WHERE id = ${body.goalId} AND (tenant_id = ${tenantId} OR tenant_id = 'default')
+        `;
+        return c.json({ updated: "objective", goalId: body.goalId, taskWeightPct: body.taskWeightPct });
+      }
+
+      const fw = body.framework ?? "OKR";
+      await sql`
+        UPDATE performance_profile_versions ppv
+        SET default_task_weight_pct = ${body.taskWeightPct}
+        FROM performance_framework_profiles pfp
+        WHERE ppv.profile_id = pfp.id
+          AND pfp.framework_type = ${fw}
+          AND (pfp.tenant_id = ${tenantId} OR pfp.tenant_id = 'default')
+      `;
+      return c.json({ updated: "framework", framework: fw, taskWeightPct: body.taskWeightPct });
+    }
+  );
+
   return app;
+}
+
+export function resolveTaskCompletionWeight(opts: {
+  objectiveOverridePct?: number | null;
+  frameworkDefaultPct?: number | null;
+}): number {
+  if (opts.objectiveOverridePct !== undefined && opts.objectiveOverridePct !== null) {
+    return Math.min(100, Math.max(0, opts.objectiveOverridePct));
+  }
+  if (opts.frameworkDefaultPct !== undefined && opts.frameworkDefaultPct !== null) {
+    return Math.min(100, Math.max(0, opts.frameworkDefaultPct));
+  }
+  return 30;
+}
+
+export function computeKeyResultBlendedScore(opts: {
+  metricScorePct: number;
+  completedTasks: number;
+  totalTasks: number;
+  taskWeightPct: number;
+}): { blendedScorePct: number; taskScorePct: number | null; appliedTaskWeightPct: number } {
+  const metric = Math.min(100, Math.max(0, opts.metricScorePct));
+  if (opts.totalTasks <= 0) {
+    return { blendedScorePct: Number(metric.toFixed(2)), taskScorePct: null, appliedTaskWeightPct: 0 };
+  }
+  const wTask = Math.min(100, Math.max(0, opts.taskWeightPct));
+  const taskScore = Math.min(100, Math.max(0, (opts.completedTasks / opts.totalTasks) * 100));
+  const blended = ((100 - wTask) / 100) * metric + (wTask / 100) * taskScore;
+  return {
+    blendedScorePct: Number(blended.toFixed(2)),
+    taskScorePct: Number(taskScore.toFixed(2)),
+    appliedTaskWeightPct: wTask,
+  };
 }
