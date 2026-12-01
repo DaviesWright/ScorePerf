@@ -158,6 +158,7 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
   };
 
   // User Profile & HR Admin Approval Workflow
+  const [essTopTab, setEssTopTab] = useState<"overview" | "performance" | "leave">("overview");
   const [profileData, setProfileData] = useState(resolveProfileForEmployee);
 
   useEffect(() => {
@@ -437,6 +438,53 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
         </div>
       </div>
 
+      {/* ESS Top-Level Tab Bar */}
+      <div
+        role="tablist"
+        aria-label="Employee Self-Service Sections"
+        style={{
+          display: "flex",
+          gap: "0.5rem",
+          flexWrap: "wrap",
+          marginBottom: "1.25rem",
+          borderBottom: `1px solid ${colors.border}`,
+          paddingBottom: "0.75rem",
+        }}
+      >
+        {(
+          [
+            { id: "overview", label: "Overview & Shortcuts" },
+            { id: "performance", label: "Performance Portfolio & Goals" },
+            { id: "leave", label: "Leave & Requests" },
+          ] as const
+        ).map((tab) => {
+          const isActive = essTopTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setEssTopTab(tab.id)}
+              style={{
+                padding: "0.5rem 1rem",
+                borderRadius: radii.md,
+                border: `1px solid ${isActive ? colors.indigoAction : colors.border}`,
+                backgroundColor: isActive ? colors.indigoAction : colors.surface,
+                color: isActive ? "#ffffff" : colors.textSecondary,
+                fontSize: typography.sizes.xs,
+                fontWeight: isActive ? 700 : 600,
+                cursor: "pointer",
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {essTopTab === "overview" && (
+      <>
       {/* ESS 8-Pillar Workflow Shortcut Links & Launchpad */}
       <EssShortcutsHub
         employee={currentEmployee}
@@ -744,7 +792,11 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
           </div>
         </div>
       </div>
+      </>
+      )}
 
+      {essTopTab === "performance" && (
+      <>
       {/* ========================================================================= */}
       {/* PERFORMANCE PORTFOLIO & APPRAISAL PERIODS */}
       {/* ========================================================================= */}
@@ -1215,8 +1267,8 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
       </div>
 
       {/* Main Content Split: My Goals vs My Leave History */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "1.75rem" }}>
-        {/* Left: Active Appraisal Scorecard & Self-Review */}
+      <div>
+        {/* Active Appraisal Scorecard & Self-Review */}
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
             <div>
@@ -1309,8 +1361,11 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
             </div>
           </div>
         </div>
+      </div>
+      </>
+      )}
 
-        {/* Right: My Leave Requests History */}
+      {essTopTab === "leave" && (
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
             <h2 style={{ fontSize: typography.sizes.base, fontWeight: typography.weights.semibold, color: colors.indigoPrimary, margin: 0 }}>
@@ -1328,7 +1383,7 @@ export const EmployeeSelfServiceView: React.FC<EmployeeSelfServiceViewProps> = (
             emptyMessage="No personal leave requests found."
           />
         </div>
-      </div>
+      )}
 
       {/* Edit Profile Modal */}
       {showEditProfileModal && (

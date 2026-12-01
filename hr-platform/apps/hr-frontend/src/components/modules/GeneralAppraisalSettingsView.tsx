@@ -197,7 +197,9 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
   });
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [searchFilter, setSearchFilter] = useState("");
+  const [activeSettingsTab, setActiveSettingsTab] = useState<
+    "core" | "scores" | "employee_info" | "recommendations" | "matrix_ops"
+  >("core");
   const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
   const hasUnsavedChanges = JSON.stringify(settings) !== savedSnapshot;
 
@@ -372,7 +374,54 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
         </div>
       )}
 
+      {/* Tab Navigation */}
+      <div
+        role="tablist"
+        aria-label="General Appraisal Settings Sections"
+        style={{
+          display: "flex",
+          gap: "0.4rem",
+          flexWrap: "wrap",
+          borderBottom: `1px solid ${colors.border}`,
+          paddingBottom: "0.65rem",
+        }}
+      >
+        {(
+          [
+            { id: "core", label: "Core Toggles" },
+            { id: "scores", label: "Scores & Calibration" },
+            { id: "employee_info", label: "Employee Info" },
+            { id: "recommendations", label: "Recommendations & Remarks" },
+            { id: "matrix_ops", label: "Matrix & Cycle Policies" },
+          ] as const
+        ).map((tab) => {
+          const isActive = activeSettingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveSettingsTab(tab.id)}
+              style={{
+                padding: "0.45rem 0.9rem",
+                borderRadius: radii.md,
+                border: `1px solid ${isActive ? colors.indigoAction : colors.border}`,
+                backgroundColor: isActive ? colors.indigoAction : colors.surface,
+                color: isActive ? "#ffffff" : colors.textSecondary,
+                fontSize: typography.sizes.xs,
+                fontWeight: isActive ? 700 : 600,
+                cursor: "pointer",
+              }}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* 1. CORE GENERAL APPRAISAL TOGGLES */}
+      {activeSettingsTab === "core" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>General Appraisal Core Parameters</span>
@@ -717,8 +766,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 2. PERCENTAGE SCORES */}
+      {activeSettingsTab === "scores" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Percentage Scores</span>
@@ -741,8 +792,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </span>
         </div>
       </div>
+      )}
 
       {/* 3. EMPLOYEE INFORMATION */}
+      {activeSettingsTab === "employee_info" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Employee Information</span>
@@ -809,8 +862,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           ))}
         </div>
       </div>
+      )}
 
       {/* 4. RECOMMENDATIONS & REMARKS */}
+      {activeSettingsTab === "recommendations" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Recommendations</span>
@@ -1022,8 +1077,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 5. MATRIX REVIEWER & MATRIX APPRAISALS */}
+      {activeSettingsTab === "matrix_ops" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Matrix Reviewer & Matrix Appraisals</span>
@@ -1090,8 +1147,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* 6. ADDITIONAL APPRAISAL REMARK */}
+      {activeSettingsTab === "recommendations" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Additional Appraisal Remark</span>
@@ -1108,8 +1167,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </label>
         </div>
       </div>
+      )}
 
       {/* 7. APPRAISAL CALIBRATION */}
+      {activeSettingsTab === "scores" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Appraisal Calibration</span>
@@ -1132,8 +1193,10 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </span>
         </div>
       </div>
+      )}
 
       {/* 8. OTHERS & CYCLE OPERATIONS */}
+      {activeSettingsTab === "matrix_ops" && (
       <div style={cardStyle}>
         <div style={sectionHeaderStyle}>
           <span>Others & Cycle Policies</span>
@@ -1252,6 +1315,7 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </label>
         </div>
       </div>
+      )}
 
       {/* Bottom Sticky Save Bar */}
       <div
