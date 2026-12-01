@@ -702,8 +702,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_1",
     code: "EMPLOYEE001",
-    name: "John Doe",
-    email: "demsevn@example.com",
+    name: "Nana Yeboah",
+    email: "nana.yeboah@bscscoreview.com",
     roles: [
       "Super Admin - Ghana", "System Control", "Operations Officer - Ghana", "Line Managers",
       "HR Partner - Ghana", "HR Officer", "General Manager", "Team Lead", "HR Manager", "Technical Sales Manager"
@@ -724,8 +724,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_2",
     code: "EMPLOYEE002",
-    name: "Gambo Felix",
-    email: "chris@example.com",
+    name: "Adjoa Boadu",
+    email: "adjoa.boadu@bscscoreview.com",
     roles: [
       "Super Admin - Ghana", "System Control", "Operations Officer - Ghana", "Line Managers",
       "HR Partner - Ghana", "HR Officer", "General Manager", "Team Lead", "HR Manager", "Technical Sales Manager", "IT Admin"
@@ -746,8 +746,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_3",
     code: "EMPLOYEE003",
-    name: "Chidi Orji",
-    email: "chidi@seamlesshr.com",
+    name: "Kweku Frimpong",
+    email: "kweku.frimpong@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -759,8 +759,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_4",
     code: "EMPLOYEE004",
-    name: "Tamukedde Thomas",
-    email: "thomas.tamukedde@example.com",
+    name: "Philip Aryee",
+    email: "philip.aryee@bscscoreview.com",
     roles: ["IT Admin"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["IT Admin"] },
@@ -772,8 +772,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_5",
     code: "EMPLOYEE005",
-    name: "Innocent Maseko",
-    email: "innocent@example.com",
+    name: "Akosua Mensah",
+    email: "akosua.mensah@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -785,8 +785,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_6",
     code: "EMPLOYEE006",
-    name: "Joe Mbogo",
-    email: "jmbogo@example.com",
+    name: "Kofi Osei",
+    email: "kofi.osei@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -798,8 +798,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_7",
     code: "EMPLOYEE007",
-    name: "Jacob Kihehu",
-    email: "jacob@example.com",
+    name: "Ama Adjei",
+    email: "ama.adjei@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -811,8 +811,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_8",
     code: "EMPLOYEE008",
-    name: "Charles Mbogo",
-    email: "mbogokc1@gmail.com",
+    name: "Yaw Badu",
+    email: "yaw.badu@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -824,8 +824,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_9",
     code: "EMPLOYEE009",
-    name: "Oscar Ng'ang'a",
-    email: "oscar@example.com",
+    name: "Kwame Obeng",
+    email: "kwame.obeng@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -837,8 +837,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_10",
     code: "EMPLOYEE010",
-    name: "Jacob Wangui",
-    email: "jacobwangui@example.com",
+    name: "Abena Addo",
+    email: "abena.addo@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control"] },
@@ -850,8 +850,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_11",
     code: "EMPLOYEE011",
-    name: "Joy Akinpelu",
-    email: "joyakinpelu@example.com",
+    name: "Kwabena Sarpong",
+    email: "kwabena.sarpong@bscscoreview.com",
     roles: ["Super Admin - Ghana", "System Control", "Operations Officer - Ghana"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["Super Admin - Ghana", "System Control", "Operations Officer - Ghana"] },
@@ -863,8 +863,8 @@ const INITIAL_USER_ASSIGNMENTS: UserRoleAssignment[] = [
   {
     id: "u_12",
     code: "EMPLOYEE012",
-    name: "Isaac Boateng",
-    email: "isaacb@example.com",
+    name: "Julian Vance",
+    email: "julian.vance@bscscoreview.com",
     roles: ["System Control", "Operations Officer - Ghana", "Line Managers", "HR Manager"],
     entityRoles: {
       entity_ghana: { enabled: true, roles: ["System Control", "Operations Officer - Ghana", "Line Managers", "HR Manager"] },
@@ -968,7 +968,7 @@ const UserToRolesSection: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
 
   const [userAssignments, setUserAssignments] = useState<UserRoleAssignment[]>(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("scoreview_user_assignments");
+      const saved = localStorage.getItem("scoreview_user_assignments_v2");
       if (saved) {
         try { return JSON.parse(saved); } catch {}
       }
@@ -999,7 +999,7 @@ const UserToRolesSection: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
   const saveUsersToStorage = (updated: UserRoleAssignment[]) => {
     setUserAssignments(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("scoreview_user_assignments", JSON.stringify(updated));
+      localStorage.setItem("scoreview_user_assignments_v2", JSON.stringify(updated));
     }
   };
 

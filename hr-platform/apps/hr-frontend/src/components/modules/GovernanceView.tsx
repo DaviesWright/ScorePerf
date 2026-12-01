@@ -66,8 +66,8 @@ export const GovernanceView: React.FC = () => {
       id: "AUD-202611-001",
       timestamp: "2026-11-03 09:14:22 UTC",
       actorType: "HUMAN",
-      actorName: "Richard Barnes",
-      actorEmail: "richard.barnes@senrab.com",
+      actorName: "Paa Kwesi Barnes",
+      actorEmail: "paa.barnes@bscscoreview.com",
       actorRole: "HR Director",
       action: "TENANT_SECURITY_POLICY_LOCK",
       resource: "tenant:1:security_policy",
@@ -95,7 +95,7 @@ export const GovernanceView: React.FC = () => {
       timestamp: "2026-11-03 14:40:02 UTC",
       actorType: "HUMAN",
       actorName: "Paa Kwesi Barnes",
-      actorEmail: "paa.barnes@senrab.com",
+      actorEmail: "paa.barnes@bscscoreview.com",
       actorRole: "Employee (ESS)",
       action: "PAYSLIP_VIEWED_SELF",
       resource: "payroll:payslip:2026-11",
@@ -123,7 +123,7 @@ export const GovernanceView: React.FC = () => {
       timestamp: "2026-11-03 17:30:11 UTC",
       actorType: "HUMAN",
       actorName: "Security RBAC Guard",
-      actorEmail: "security-gate@senrab.com",
+      actorEmail: "security-gate@bscscoreview.com",
       actorRole: "RBAC Enforcer",
       action: "UNAUTHORIZED_PAYROLL_ATTEMPT_BLOCKED",
       resource: "payroll:executive_salaries",
@@ -151,10 +151,10 @@ export const GovernanceView: React.FC = () => {
       timestamp: "2026-11-03 19:10:05 UTC",
       actorType: "HUMAN",
       actorName: "Benedicta Agbesi",
-      actorEmail: "benedicta.asante@senrab.com",
+      actorEmail: "benedicta.agbesi@bscscoreview.com",
       actorRole: "HR Admin",
       action: "HARDWARE_ASSET_ALLOCATED",
-      resource: "asset:SEN-LAP-045:KwesiOsei",
+      resource: "asset:SEN-LAP-045:KofiOsei",
       details: "Allocated MacBook Pro M3 Max to newly hired Senior DevOps Engineer with signed acceptable use agreement.",
       ipAddress: "82.165.197.12",
       immutableHash: "2b9921473fae21721b068770b741ec85c4bf2f4e3c983a453715d3e6e87f2ff0",
@@ -166,8 +166,8 @@ export const GovernanceView: React.FC = () => {
   const encryptedDocuments: EncryptedDocument[] = [
     {
       id: "DOC-E2EE-901",
-      name: "Kwesi_Osei_Passport_Scan.pdf.enc",
-      employee: "Kwesi Osei (DevOps Lead)",
+      name: "Kofi_Osei_Passport_Scan.pdf.enc",
+      employee: "Kofi Osei (DevOps Lead)",
       category: "Identity & Right to Work",
       cipher: "None (envelope encryption planned)",
       kmsKeyId: "n/a",
@@ -325,8 +325,8 @@ export const GovernanceView: React.FC = () => {
   const handleDownloadTemplate = () => {
     const csvContent =
       "first_name,last_name,email,department_name,role\n" +
-      "Benedicta,Asante,benedicta.asante@senrab.com,People & Culture,consultant\n" +
-      "Philip,Mensah,philip.aryee@senrab.com,Cloud & Edge Engineering,senior_consultant\n";
+      "Benedicta,Agbesi,benedicta.agbesi@bscscoreview.com,People & Culture,consultant\n" +
+      "Philip,Aryee,philip.aryee@bscscoreview.com,Cloud & Edge Engineering,senior_consultant\n";
 
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
