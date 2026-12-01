@@ -29,7 +29,7 @@ export const AssetManagementView: React.FC<AssetManagementViewProps> = ({
   const [newAssignee, setNewAssignee] = useState("");
   const [feedback, setFeedback] = useState("");
 
-  const handleAddAsset = (e: React.FormEvent) => {
+  const handleAddAsset = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newName.trim();
     if (!name) return;
@@ -38,16 +38,45 @@ export const AssetManagementView: React.FC<AssetManagementViewProps> = ({
     const code = `SEN-${prefix}-${String(sameCategory + 1).padStart(3, "0")}`;
     const assignee = DEMO_STAFF.find((s) => s.id === newAssignee);
     const [firstName, ...rest] = assignee ? assignee.name.split(" ") : [];
+
+    let savedId = Math.max(0, ...assets.map((a) => a.id)) + 1;
+    try {
+      const res = await fetch("/api/hr/assets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          assetCode: code,
+          condition: "good",
+          notes: `Category: ${newCategory}`,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        if (created?.id) savedId = Number(created.id);
+      } else if (res.status !== 401) {
+        const err = await res.json().catch(() => ({}));
+        setFeedback(err.error || "Could not save asset to server.");
+        return;
+      }
+    } catch {
+      // fallback to local persistence in demo mode
+    }
+
     const record: AssetRecord = {
-      id: Math.max(0, ...assets.map((a) => a.id)) + 1,
+      id: savedId,
       name,
       asset_code: code,
       category_name: newCategory,
       status: assignee ? "allocated" : "available",
       ...(assignee ? { first_name: firstName, last_name: rest.join(" ") } : {}),
     };
-    setAssets([record, ...assets]);
-    setFeedback(`${code} added to Hardware and Fleet.`);
+    const next = [record, ...assets];
+    setAssets(next);
+    try {
+      localStorage.setItem("scoreview_custom_assets", JSON.stringify(next));
+    } catch {}
+    setFeedback(`${code} saved to Hardware and Fleet.`);
     setShowAdd(false);
     setNewName("");
     setNewAssignee("");

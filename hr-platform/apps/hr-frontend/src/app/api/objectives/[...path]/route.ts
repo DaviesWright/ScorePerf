@@ -8,10 +8,17 @@ import { API_BASE, SESSION_COOKIE } from "../../../../lib/session";
 const ALLOWED = /^(me|all|team-progress|pending|amendments|create|submit|decision|\d{1,9}\/(update|delete|progress|amend))$/;
 
 function isSameOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return false;
+  if (req.headers.get("sec-fetch-site") === "same-origin") return true;
+  const candidateHosts = [
+    req.headers.get("host"),
+    req.headers.get("x-forwarded-host"),
+    req.nextUrl.host,
+  ].filter(Boolean) as string[];
+  const sourceUrl = req.headers.get("origin") || req.headers.get("referer");
+  if (!sourceUrl) return false;
   try {
-    return new URL(origin).host === req.headers.get("host");
+    const h = new URL(sourceUrl).host;
+    return candidateHosts.includes(h);
   } catch {
     return false;
   }

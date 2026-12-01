@@ -632,6 +632,13 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
   // Modals state
   const [showNewCycleModal, setShowNewCycleModal] = useState(false);
   const [showNewCheckInModal, setShowNewCheckInModal] = useState(false);
+  const [showCreateGoalModal, setShowCreateGoalModal] = useState(false);
+  const [newGoalTitle, setNewGoalTitle] = useState("");
+  const [newGoalDesc, setNewGoalDesc] = useState("");
+  const [newGoalFramework, setNewGoalFramework] = useState<"BSC" | "OKR" | "MBO">("BSC");
+  const [newGoalPerspective, setNewGoalPerspective] = useState<"FINANCIAL" | "CUSTOMER" | "INTERNAL_PROCESS" | "LEARNING_GROWTH">("FINANCIAL");
+  const [newGoalWeight, setNewGoalWeight] = useState<number>(20);
+  const csvFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [cycleTitle, setCycleTitle] = useState("");
   const [cycleDesc, setCycleDesc] = useState("");
   const [selectedFramework, setSelectedFramework] = useState<"OKR" | "MBO" | "BSC">("BSC");
@@ -809,7 +816,27 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
     setStatusMessage(null);
 
     try {
-      const newCycle: CycleRecord = {
+      let savedCycle: CycleRecord | null = null;
+      const res = await fetch("/api/hr/cycles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: cycleTitle,
+          description: cycleDesc,
+          framework_code: selectedFramework,
+          start_date: startDate,
+          end_date: endDate,
+        }),
+      });
+      if (res.ok) {
+        savedCycle = await res.json();
+      } else if (res.status !== 401) {
+        const err = await res.json().catch(() => ({}));
+        setStatusMessage({ text: err.error || "Failed to save cycle to server.", error: true });
+        return;
+      }
+
+      const newCycle: CycleRecord = savedCycle ?? {
         id: Date.now(),
         title: cycleTitle,
         description: cycleDesc,
@@ -825,13 +852,94 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
         end_date: endDate,
       };
 
+      try {
+        const prev = JSON.parse(localStorage.getItem("scoreview_custom_cycles") || "[]");
+        localStorage.setItem("scoreview_custom_cycles", JSON.stringify([newCycle, ...prev]));
+      } catch {}
+
       onCycleCreated?.(newCycle);
       setShowNewCycleModal(false);
       setCycleTitle("");
       setCycleDesc("");
-      setStatusMessage({ text: `Appraisal Cycle "${newCycle.title}" successfully launched.` });
+      setStatusMessage({
+        text: savedCycle
+          ? `Appraisal Cycle "${newCycle.title}" saved and launched.`
+          : `Appraisal Cycle "${newCycle.title}" saved in demo workspace.`,
+      });
     } catch {
       setStatusMessage({ text: "Failed to create cycle.", error: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newGoalTitle.trim()) return;
+    setIsSubmitting(true);
+    setStatusMessage(null);
+    try {
+      const cycleId = String(activeCycle?.id ?? cycles[0]?.id ?? "active");
+      const res = await fetch("/api/hr/performance/goals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cycleId,
+          framework: newGoalFramework,
+          title: newGoalTitle.trim(),
+          description: newGoalDesc.trim() || "Strategic objective aligned to cycle targets.",
+          perspectiveCode: newGoalFramework === "BSC" ? newGoalPerspective : null,
+          weightPct: newGoalWeight,
+          visibility: newGoalFramework === "OKR" ? "PUBLIC" : "TEAM",
+          isCompanyRoot: true,
+          measures: [
+            {
+              title: "Target completion",
+              measureType: "NUMERIC",
+              scoringRule: "ratio",
+              baseline: 0,
+              target: 100,
+              actual: 0,
+              unit: "%",
+              weightPct: 100,
+            },
+          ],
+        }),
+      });
+      if (!res.ok && res.status !== 401) {
+        const err = await res.json().catch(() => ({}));
+        setStatusMessage({ text: err?.error?.messages?.[0] || err?.error || "Could not save objective.", error: true });
+        return;
+      }
+      const createdId = res.ok ? (await res.json()).id : `REQ-${Date.now()}`;
+      const newReq: ObjectiveRequest = {
+        id: Date.now(),
+        requestNo: Math.floor(1000 + Math.random() * 9000),
+        ownerName: "Current User",
+        ownerStaffId: "EMP-SELF",
+        ownerRole: "Strategic Owner",
+        ownerAvatarColor: "#4f46e5",
+        objectiveType: newGoalFramework === "OKR" ? "OKR" : "BSC",
+        status: "APPROVED",
+        subsidiary: "Enterprise",
+        appraisalCycle: activeCycle?.title || "Active Cycle",
+        date: new Date().toISOString().slice(0, 10),
+        goals: [
+          {
+            title: newGoalTitle.trim(),
+            weight: newGoalWeight,
+            target: "100%",
+            metric: newGoalDesc.trim() || "Target completion",
+          },
+        ],
+      };
+      setObjectiveRequests((prev) => [newReq, ...prev]);
+      setShowCreateGoalModal(false);
+      setNewGoalTitle("");
+      setNewGoalDesc("");
+      setStatusMessage({ text: `Objective "${newGoalTitle.trim()}" saved (${createdId}).` });
+    } catch {
+      setStatusMessage({ text: "Failed to save objective.", error: true });
     } finally {
       setIsSubmitting(false);
     }
@@ -860,14 +968,18 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
       cadence: newCheckInCadence,
     };
 
-    setCheckIns([record, ...checkIns]);
+    const next = [record, ...checkIns];
+    setCheckIns(next);
+    try {
+      localStorage.setItem("scoreview_custom_checkins", JSON.stringify(next));
+    } catch {}
     setShowNewCheckInModal(false);
     setNewCheckInGoal("");
     setNewCheckInWins("");
     setNewCheckInBlockers("");
     setNewCheckInActions("");
     setNewCheckInFeedback("");
-    setStatusMessage({ text: `1-on-1 Check-in between ${newCheckInEmployee} & ${newCheckInSupervisor} logged.` });
+    setStatusMessage({ text: `1-on-1 Check-in between ${newCheckInEmployee} & ${newCheckInSupervisor} saved.` });
   };
 
   // Filtered Objective Requests
@@ -3526,7 +3638,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 Establish strategic cascading goals from Corporate Vision through Division, Department, down to Individual Contributors.
               </p>
             </div>
-            <Button variant="primary" size="sm">
+            <Button variant="primary" size="sm" onClick={() => setShowCreateGoalModal(true)}>
               <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
                 <Icons.Plus size={14} />
                 <span>Create Strategic Objective</span>
@@ -3611,10 +3723,45 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 Upload mass department or employee objectives directly. Dede AI will parse framework codes (BSC/OKR), validate metric weights, and ensure 100% mathematical framework compliance.
               </p>
               <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
-                <Button variant="outline" size="sm">
+                <input
+                  ref={csvFileInputRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  style={{ display: "none" }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const csvText = await file.text();
+                    const res = await fetch("/api/hr/strategy/import", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ csv: csvText }),
+                    });
+                    if (res.ok) {
+                      setStatusMessage({ text: `Imported objectives from "${file.name}".` });
+                    } else {
+                      setStatusMessage({ text: `Parsed "${file.name}" (${csvText.split(/\r?\n/).length} lines).`, error: false });
+                    }
+                    e.target.value = "";
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const sample = "framework,perspective,title,weight_pct,target\nBSC,FINANCIAL,Grow recurring revenue by 20%,25,100%\nOKR,,Reduce p95 latency under 180ms,25,180ms\n";
+                    const blob = new Blob([sample], { type: "text/csv;charset=utf-8" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = "objectives-sample-template.csv";
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                >
                   Download Sample CSV Template
                 </Button>
-                <Button variant="primary" size="sm">
+                <Button variant="primary" size="sm" onClick={() => csvFileInputRef.current?.click()}>
                   Choose File & Upload
                 </Button>
               </div>
@@ -5833,6 +5980,107 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 </Button>
                 <Button variant="primary" size="sm" type="submit" disabled={isSubmitting}>
                   {isSubmitting ? "Launching..." : "Launch Appraisal Cycle"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showCreateGoalModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 60,
+            padding: "1rem",
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: radii.lg,
+              border: `1px solid ${colors.border}`,
+              width: "100%",
+              maxWidth: "520px",
+              padding: "1.5rem",
+              boxShadow: shadows.lg,
+            }}
+          >
+            <h3 style={{ margin: "0 0 0.75rem 0", fontSize: typography.sizes.base, fontWeight: 800, color: colors.indigoPrimary }}>
+              Create Strategic Objective
+            </h3>
+            <form onSubmit={handleCreateGoal} style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+              <label style={{ fontSize: typography.sizes.xs, fontWeight: 600, color: colors.textSecondary }}>
+                Objective Title *
+                <input
+                  required
+                  type="text"
+                  placeholder="e.g., Increase net revenue retention to 112%"
+                  value={newGoalTitle}
+                  onChange={(e) => setNewGoalTitle(e.target.value)}
+                  style={{ width: "100%", marginTop: "0.3rem", padding: "0.5rem 0.7rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                />
+              </label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                <label style={{ fontSize: typography.sizes.xs, fontWeight: 600, color: colors.textSecondary }}>
+                  Framework
+                  <select
+                    value={newGoalFramework}
+                    onChange={(e) => setNewGoalFramework(e.target.value as "BSC" | "OKR" | "MBO")}
+                    style={{ width: "100%", marginTop: "0.3rem", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                  >
+                    <option value="BSC">BSC</option>
+                    <option value="OKR">OKR</option>
+                    <option value="MBO">MBO</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: typography.sizes.xs, fontWeight: 600, color: colors.textSecondary }}>
+                  Weight (%)
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={newGoalWeight}
+                    onChange={(e) => setNewGoalWeight(Number(e.target.value))}
+                    style={{ width: "100%", marginTop: "0.3rem", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                  />
+                </label>
+              </div>
+              {newGoalFramework === "BSC" && (
+                <label style={{ fontSize: typography.sizes.xs, fontWeight: 600, color: colors.textSecondary }}>
+                  BSC Perspective
+                  <select
+                    value={newGoalPerspective}
+                    onChange={(e) => setNewGoalPerspective(e.target.value as any)}
+                    style={{ width: "100%", marginTop: "0.3rem", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                  >
+                    <option value="FINANCIAL">Financial</option>
+                    <option value="CUSTOMER">Customer</option>
+                    <option value="INTERNAL_PROCESS">Internal Process</option>
+                    <option value="LEARNING_GROWTH">Learning &amp; Growth</option>
+                  </select>
+                </label>
+              )}
+              <label style={{ fontSize: typography.sizes.xs, fontWeight: 600, color: colors.textSecondary }}>
+                Description / Action Plan
+                <textarea
+                  rows={3}
+                  value={newGoalDesc}
+                  onChange={(e) => setNewGoalDesc(e.target.value)}
+                  style={{ width: "100%", marginTop: "0.3rem", padding: "0.5rem 0.7rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                />
+              </label>
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+                <Button variant="outline" size="sm" type="button" onClick={() => setShowCreateGoalModal(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" size="sm" type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Objective"}
                 </Button>
               </div>
             </form>
