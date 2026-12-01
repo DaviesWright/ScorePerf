@@ -70,7 +70,7 @@ test("every registered view has a render branch in the shell", () => {
 
 test("the shell only changes view through the guarded setter", () => {
   const shell = read("../src/components/shell/EnterpriseAppShell.tsx");
-  assert.match(shell, /const setCurrentView = \(requested: ModuleViewKey\) => \{\s*if \(!isViewEnabled\(requested\)/);
-  // 1 guarded setter + history back, breadcrumbs, deep link and persona fallbacks. Update this count when adding a call.
-  assert.equal((shell.match(/setCurrentViewRaw\(/g) ?? []).length, 6, "setCurrentViewRaw call count changed; check each new call is guarded");
+  assert.match(shell, /const setCurrentView = \(requested: ModuleViewKey(?:,\s*sub\?: string)?\) => \{\s*if \(!isViewEnabled\(requested\)/);
+  // 1 guarded setter + history back, breadcrumbs, popstate, deep link, urlView and persona fallbacks. Update this count when adding a call.
+  assert.equal((shell.match(/setCurrentViewRaw\(/g) ?? []).length, 8, "setCurrentViewRaw call count changed; check each new call is guarded");
 });
