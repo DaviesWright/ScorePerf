@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, WorkflowStep, WorkflowEvent } from "cloudflare:workers";
 import postgres from "postgres";
 import type { JobMessage } from "@hr-platform/shared";
+import { dispatchCronTrigger } from "./notification-cron";
 
 export interface Env {
   HYPERDRIVE: {
@@ -95,6 +96,16 @@ export default {
         msg.retry();
       }
     }
+  },
+
+  // Notification Spec §12: Scheduled cron workers (digests, escalations, celebration & overdue scanners)
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const sql = postgres(env.HYPERDRIVE.connectionString, { max: 2 });
+    ctx.waitUntil(
+      dispatchCronTrigger(controller.cron, sql)
+        .then((res) => console.log(`[hr-jobs] Cron ${controller.cron} completed:`, JSON.stringify(res)))
+        .finally(() => sql.end({ timeout: 2 }).catch(() => undefined))
+    );
   },
 };
 
