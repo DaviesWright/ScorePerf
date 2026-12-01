@@ -19,6 +19,12 @@ import {
   EmployeeSkillAssessmentRecord,
 } from "../../data/skillsFramework";
 import { SkillBadge, SkillRating, GapBar } from "../../design-system/SkillsComponents";
+import {
+  calculateAppraisalScore,
+  calculateObjectiveScore,
+  type KeyResultInput,
+} from "@hr-platform/shared";
+import { KrHealthDot, OkrDetailDrawer, ScoreExplainerBadge } from "./PerformancePhase1Components";
 
 export interface MyObjective {
   id: number;
@@ -29,6 +35,7 @@ export interface MyObjective {
   target: string;
   progress: number;
   status: "Draft" | "Approved" | "In Review";
+  keyResults?: KeyResultInput[];
 }
 
 export interface AlignedTask {
@@ -177,6 +184,7 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
   }, [realSession]);
 
   // Objectives State
+  const [drawerObjectiveId, setDrawerObjectiveId] = useState<number | null>(null);
   const [objectives, setObjectives] = useState<MyObjective[]>([
     {
       id: 1,
@@ -672,13 +680,44 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
       )}
 
       {/* TAB 2: MY OBJECTIVES */}
-      {activeTab === "objectives" && (
+      {activeTab === "objectives" && (() => {
+        const objectiveInputs = objectives.map((obj) => ({
+          id: String(obj.id),
+          title: obj.title,
+          weight: obj.weight,
+          keyResults:
+            obj.keyResults && obj.keyResults.length > 0
+              ? obj.keyResults
+              : [
+                  {
+                    id: `KR-${obj.id}-1`,
+                    title: obj.target || "Primary Cycle Target",
+                    metricType: "percentage" as const,
+                    target: 100,
+                    actual: obj.progress,
+                    weight: 1,
+                  },
+                ],
+        }));
+        const appraisalSummary = calculateAppraisalScore(objectiveInputs);
+        const drawerObj = drawerObjectiveId !== null
+          ? objectiveInputs.find((o) => o.id === String(drawerObjectiveId)) ?? null
+          : null;
+
+        return (
         <div style={{ backgroundColor: colors.surface, borderRadius: radii.lg, border: `1px solid ${colors.border}`, overflow: "hidden", boxShadow: shadows.xs }}>
-          <div style={{ padding: "1rem 1.25rem", borderBottom: `1px solid ${colors.borderSubtle}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ padding: "1rem 1.25rem", borderBottom: `1px solid ${colors.borderSubtle}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
             <div>
-              <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
-                Current Cycle Objectives ({activeCycle.title})
-              </h2>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
+                  Current Cycle Objectives ({activeCycle.title})
+                </h2>
+                <ScoreExplainerBadge
+                  score={appraisalSummary.score}
+                  title="Overall Cycle Appraisal Roll-up"
+                  breakdown={appraisalSummary.breakdown}
+                />
+              </div>
               {cyclePhase === "In Review" && (
                 <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem", fontSize: "11px", color: "#b45309", marginTop: "0.25rem" }}>
                   <Icons.Lock size={12} color="#b45309" />
@@ -709,16 +748,19 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
                 <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>OBJECTIVE TITLE</th>
                 <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PERSPECTIVE</th>
                 <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>WEIGHT</th>
-                <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TARGET</th>
+                <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>KEY RESULTS</th>
                 <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PROGRESS</th>
+                <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>SCORE / PROGRESS</th>
               </tr>
             </thead>
             <tbody>
-              {objectives.map((obj) => (
+              {objectives.map((obj, idx) => {
+                const computedObj = appraisalSummary.objectives[idx];
+                return (
                 <tr key={obj.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
                   <td style={{ padding: "0.85rem 1rem" }}>
                     <div style={{ fontWeight: 700, color: colors.textPrimary }}>{obj.title}</div>
+                    <div style={{ fontSize: "11px", color: colors.textMuted, marginTop: "0.15rem" }}>{obj.target}</div>
                   </td>
                   <td style={{ padding: "0.85rem 1rem" }}>
                     <Badge variant="neutral" size="sm">{obj.perspective}</Badge>
@@ -726,8 +768,18 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
                   <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.indigoPrimary }}>
                     {obj.weight}%
                   </td>
-                  <td style={{ padding: "0.85rem 1rem", color: colors.textSecondary }}>
-                    {obj.target}
+                  <td style={{ padding: "0.85rem 1rem" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap" }}>
+                      <KrHealthDot health={computedObj.health} compact />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        type="button"
+                        onClick={() => setDrawerObjectiveId(obj.id)}
+                      >
+                        Manage KRs ({computedObj.keyResults.length})
+                      </Button>
+                    </div>
                   </td>
                   <td style={{ padding: "0.85rem 1rem" }}>
                     <Badge variant={obj.status === "Approved" ? "success" : "neutral"} size="sm">
@@ -746,17 +798,46 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
                           const val = parseInt(e.target.value);
                           setObjectives(objectives.map((o) => (o.id === obj.id ? { ...o, progress: val } : o)));
                         }}
-                        style={{ width: "90px", accentColor: colors.indigoAction }}
+                        style={{ width: "80px", accentColor: colors.indigoAction }}
                       />
-                      <span style={{ fontWeight: 700, minWidth: "35px" }}>{obj.progress}%</span>
+                      <ScoreExplainerBadge
+                        score={computedObj.score}
+                        title={obj.title}
+                        breakdown={computedObj.breakdown}
+                      />
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
+
+          <OkrDetailDrawer
+            objective={drawerObj}
+            onClose={() => setDrawerObjectiveId(null)}
+            onSaveObjectiveKrs={(objId, updatedKrs) => {
+              const targetObj = objectives.find((o) => String(o.id) === objId);
+              const computed = calculateObjectiveScore({
+                id: objId,
+                title: targetObj?.title ?? "",
+                weight: targetObj?.weight ?? 25,
+                keyResults: updatedKrs,
+              });
+              setObjectives((prev) =>
+                prev.map((o) =>
+                  String(o.id) === objId
+                    ? { ...o, keyResults: updatedKrs, progress: Math.round(computed.score) }
+                    : o,
+                ),
+              );
+              setStatusMessage(`Saved ${updatedKrs.length} Key Result(s) and updated objective score (${computed.score}%).`);
+              setTimeout(() => setStatusMessage(null), 3500);
+            }}
+          />
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB: MY SKILLS — SELF-RATING & GAP ANALYSIS (Addendum v1.2 §4, §5, §10) */}
       {activeTab === "my_skills" && (() => {

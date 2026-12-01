@@ -517,6 +517,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
   ]);
 
   // Check-ins State
+  const [includedCheckInIds, setIncludedCheckInIds] = useState<Record<number, boolean>>({ 101: true, 102: true, 103: true, 104: true });
   const [checkIns, setCheckIns] = useState<CheckInRecord[]>([
     {
       id: 101,
@@ -3888,17 +3889,31 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 Continuous check-ins between supervisors and team members. Progress updates, blockers, and bilateral feedback logged without waiting for annual cycle close.
               </p>
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => setShowNewCheckInModal(true)}
-              style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <Icons.Plus size={14} />
-                <span>Log 1-on-1 Check-in</span>
-              </span>
-            </Button>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const next: Record<number, boolean> = {};
+                  checkIns.forEach((c) => { next[c.id] = true; });
+                  setIncludedCheckInIds(next);
+                  setStatusMessage({ text: `All ${checkIns.length} check-ins marked to include in appraisal evidence.` });
+                }}
+              >
+                Include All in Appraisal
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setShowNewCheckInModal(true)}
+                style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <Icons.Plus size={14} />
+                  <span>Log 1-on-1 Check-in</span>
+                </span>
+              </Button>
+            </div>
           </div>
 
           {/* Check-ins Top Metric Tiles (Vibrant Colors) */}
@@ -4020,6 +4035,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                   <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>LAST CHECK-IN</th>
                   <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>NEXT SCHEDULED</th>
                   <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
+                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>APPRAISAL</th>
                   <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTION</th>
                 </tr>
               </thead>
@@ -4085,6 +4101,23 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       >
                         {ci.status.replace("_", " ")}
                       </Badge>
+                    </td>
+
+                    <td style={{ padding: "0.85rem 1rem" }}>
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "11px", fontWeight: 600, cursor: "pointer", color: includedCheckInIds[ci.id] ? colors.emeraldDark : colors.textMuted }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(includedCheckInIds[ci.id])}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setIncludedCheckInIds((prev) => ({ ...prev, [ci.id]: checked }));
+                            setStatusMessage({
+                              text: `${ci.employeeName}'s check-in ${checked ? "included in" : "excluded from"} appraisal evidence.`,
+                            });
+                          }}
+                        />
+                        <span>{includedCheckInIds[ci.id] ? "Included" : "Excluded"}</span>
+                      </label>
                     </td>
 
                     <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
