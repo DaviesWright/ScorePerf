@@ -355,12 +355,21 @@ const ApprovalLevelsSection: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
 
   return (
     <section style={card} aria-labelledby="approvals-heading">
-      <h2 id="approvals-heading" style={{ fontSize: 18, margin: "0 0 0.5rem", fontWeight: 700, color: "#1e1b4b" }}>
-        Approval Routing Levels
-      </h2>
-      <p style={{ color: C.muted, margin: "0 0 0.75rem", fontSize: 13 }}>
-        Sequential multi-tier authorization steps across Leave and Performance objective workflows.
-      </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
+        <div>
+          <h2 id="approvals-heading" style={{ fontSize: 18, margin: "0 0 0.25rem", fontWeight: 700, color: "#1e1b4b" }}>
+            Approval Routing Levels
+          </h2>
+          <p style={{ color: C.muted, margin: 0, fontSize: 13 }}>
+            Sequential multi-tier authorization steps across Leave and Performance objective workflows.
+          </p>
+        </div>
+        {settings && canEdit && (
+          <button type="button" style={{ ...btn, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={save}>
+            {busy ? "Saving…" : "Save Approval Levels"}
+          </button>
+        )}
+      </div>
       {error && <p role="alert" style={{ color: C.danger }}>{error}</p>}
       {settings && !canEdit && (
         <ul style={{ margin: 0, paddingLeft: "1.2rem", fontSize: 13 }}>

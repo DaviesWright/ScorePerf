@@ -482,6 +482,20 @@ export const PerformanceConfigurationStudio: React.FC = () => {
           <Button variant="outline" size="sm" onClick={handleValidateConfiguration}>
             Validate Engine Rules
           </Button>
+          {activeStudioTab !== "json_governance" && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (activeStudioTab === "workflow") setToastMessage("Workflow state machine rules saved to draft buffer.");
+                else if (activeStudioTab === "scales") setToastMessage("Custom rating scales saved to draft buffer.");
+                else if (activeStudioTab === "hierarchy") setToastMessage("Hierarchy cascade overrides saved to draft environment.");
+                else if (activeStudioTab === "notifications") setToastMessage("Notification trigger rules saved.");
+              }}
+            >
+              Save Changes
+            </Button>
+          )}
           <Button
             variant="primary"
             size="sm"
@@ -767,7 +781,7 @@ export const PerformanceConfigurationStudio: React.FC = () => {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+            <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "1.25rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
               <Button
                 variant="primary"
                 size="sm"
@@ -959,7 +973,7 @@ export const PerformanceConfigurationStudio: React.FC = () => {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+            <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "1.25rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
               <Button
                 variant="primary"
                 size="sm"
@@ -1064,7 +1078,7 @@ export const PerformanceConfigurationStudio: React.FC = () => {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+            <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "1.25rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
               <Button
                 variant="primary"
                 size="sm"
@@ -1152,7 +1166,7 @@ export const PerformanceConfigurationStudio: React.FC = () => {
               ))}
             </div>
 
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "1.25rem" }}>
+            <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "1.25rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
               <Button
                 variant="primary"
                 size="sm"

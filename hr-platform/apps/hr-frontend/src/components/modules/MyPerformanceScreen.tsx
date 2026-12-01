@@ -807,6 +807,19 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               </div>
 
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("scoreview_my_skill_assessments", JSON.stringify(skillAssessments));
+                    }
+                    setStatusMessage("Skill self-ratings saved.");
+                    setTimeout(() => setStatusMessage(null), 3500);
+                  }}
+                >
+                  Save Self-Ratings
+                </Button>
                 <select
                   aria-label="Gap analysis comparison baseline"
                   value={essGapBaseline}
@@ -1246,13 +1259,28 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
       {/* TAB 5: ALIGNED TASKS & KEY RESULTS */}
       {activeTab === "aligned_tasks" && (
         <div style={{ backgroundColor: colors.surface, borderRadius: radii.lg, border: `1px solid ${colors.border}`, padding: "1.25rem", boxShadow: shadows.xs }}>
-          <div style={{ marginBottom: "1rem" }}>
-            <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
-              Tasks Attached to Active Appraisal Objectives
-            </h2>
-            <p style={{ fontSize: "11px", color: colors.textMuted, margin: "0.2rem 0 0 0" }}>
-              Tactical execution items directly aligned to your scored cycle deliverables.
-            </p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+            <div>
+              <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
+                Tasks Attached to Active Appraisal Objectives
+              </h2>
+              <p style={{ fontSize: "11px", color: colors.textMuted, margin: "0.2rem 0 0 0" }}>
+                Tactical execution items directly aligned to your scored cycle deliverables.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("scoreview_my_tasks", JSON.stringify(tasks));
+                }
+                setStatusMessage("Task progress saved.");
+                setTimeout(() => setStatusMessage(null), 3500);
+              }}
+            >
+              Save Task Progress
+            </Button>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -1426,6 +1454,19 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               </div>
 
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("scoreview_my_skill_assessments", JSON.stringify(skillAssessments));
+                    }
+                    setStatusMessage("Skill self-ratings saved.");
+                    setTimeout(() => setStatusMessage(null), 3500);
+                  }}
+                >
+                  Save Self-Ratings
+                </Button>
                 <select
                   aria-label="Gap analysis comparison baseline"
                   value={essGapBaseline}
@@ -1766,9 +1807,33 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
                   Close
                 </Button>
                 {activeReviewTask.status !== "Submitted" && (
-                  <Button variant="primary" size="sm" type="submit">
-                    Submit Peer Evaluation
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      type="button"
+                      onClick={() => {
+                        setAssignedReviews((prev) =>
+                          prev.map((r) =>
+                            r.id === activeReviewTask.id
+                              ? {
+                                  ...r,
+                                  ratings: { collaboration: peerCollabRating, technicalRigor: peerTechRating },
+                                  comments: { feedback: peerFeedbackText },
+                                }
+                              : r
+                          )
+                        );
+                        setStatusMessage(`Draft saved for ${activeReviewTask.revieweeName}'s peer review.`);
+                        setTimeout(() => setStatusMessage(null), 3500);
+                      }}
+                    >
+                      Save Draft
+                    </Button>
+                    <Button variant="primary" size="sm" type="submit">
+                      Submit Peer Evaluation
+                    </Button>
+                  </>
                 )}
               </div>
             </form>

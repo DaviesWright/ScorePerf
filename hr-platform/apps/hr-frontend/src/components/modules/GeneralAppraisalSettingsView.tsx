@@ -198,11 +198,14 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState("");
+  const [savedSnapshot, setSavedSnapshot] = useState<string>(() => JSON.stringify(settings));
+  const hasUnsavedChanges = JSON.stringify(settings) !== savedSnapshot;
 
   const handleSave = () => {
     if (typeof window !== "undefined") {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     }
+    setSavedSnapshot(JSON.stringify(settings));
     setToastMessage("General appraisal settings saved and broadcasted to active cycle engine.");
     setTimeout(() => setToastMessage(null), 4000);
   };
@@ -210,6 +213,7 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
   const handleReset = () => {
     if (confirm("Reset all general appraisal settings to standard system defaults?")) {
       setSettings(DEFAULT_GENERAL_APPRAISAL_SETTINGS);
+      setSavedSnapshot(JSON.stringify(DEFAULT_GENERAL_APPRAISAL_SETTINGS));
       if (typeof window !== "undefined") {
         localStorage.removeItem(STORAGE_KEY);
       }
@@ -1252,18 +1256,25 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
       {/* Bottom Sticky Save Bar */}
       <div
         style={{
+          position: "sticky",
+          bottom: "1rem",
+          zIndex: 30,
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          padding: "1rem 1.5rem",
-          backgroundColor: colors.surface,
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          padding: "0.9rem 1.5rem",
+          backgroundColor: hasUnsavedChanges ? "#eef2ff" : colors.surface,
           borderRadius: radii.lg,
-          border: `1px solid ${colors.border}`,
-          boxShadow: shadows.sm,
+          border: `1px solid ${hasUnsavedChanges ? colors.indigoAction : colors.border}`,
+          boxShadow: shadows.md,
         }}
       >
-        <div style={{ fontSize: "12px", color: colors.textMuted }}>
-          All toggles and rules take immediate effect for active and draft appraisal cycles.
+        <div style={{ fontSize: "12px", color: hasUnsavedChanges ? colors.indigoPrimary : colors.textMuted, fontWeight: hasUnsavedChanges ? 700 : 400 }}>
+          {hasUnsavedChanges
+            ? "You have unsaved changes. Click Save Appraisal Settings to apply them."
+            : "All toggles and rules take immediate effect for active and draft appraisal cycles."}
         </div>
         <div style={{ display: "flex", gap: "0.75rem" }}>
           <Button variant="outline" size="sm" onClick={handleReset}>
@@ -1271,7 +1282,7 @@ export const GeneralAppraisalSettingsView: React.FC = () => {
           </Button>
           <Button variant="primary" size="sm" onClick={handleSave} style={{ backgroundColor: colors.indigoAction }}>
             <Icons.Check size={14} />
-            Save Appraisal Settings
+            {hasUnsavedChanges ? "Save Changes" : "Save Appraisal Settings"}
           </Button>
         </div>
       </div>

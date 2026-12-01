@@ -4747,7 +4747,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                    <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                       <Button
                         variant="primary"
                         size="sm"
@@ -4901,7 +4901,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                    <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                       <Button
                         variant="primary"
                         size="sm"
@@ -5034,7 +5034,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                    <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                       <Button
                         variant="primary"
                         size="sm"
@@ -5185,7 +5185,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                    <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                       <Button
                         variant="primary"
                         size="sm"
@@ -5300,7 +5300,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                   ))}
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "1.25rem", borderTop: `1px solid ${colors.borderSubtle}`, paddingTop: "1rem" }}>
+                <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "1.25rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                   <span style={{ fontSize: "11px", color: colors.textMuted }}>
                     Calibrated against Q4 appraisal cycle scores.
                   </span>
@@ -5472,7 +5472,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       </p>
                     </div>
 
-                    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "0.5rem" }}>
+                    <div style={{ position: "sticky", bottom: "1rem", zIndex: 25, display: "flex", justifyContent: "flex-end", marginTop: "0.75rem", padding: "0.75rem 1rem", backgroundColor: colors.surface, border: `1px solid ${colors.border}`, borderRadius: radii.md, boxShadow: shadows.sm }}>
                       <Button
                         variant="primary"
                         size="sm"

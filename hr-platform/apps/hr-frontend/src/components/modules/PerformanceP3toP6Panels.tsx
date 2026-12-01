@@ -727,6 +727,7 @@ export const PipWorkflowPanel: React.FC<{ cycleId?: string }> = ({ cycleId = "CY
 export const MboAndMultiReviewerPanel: React.FC = () => {
   const [sequenceMode, setSequenceMode] = useState<"sequential" | "concurrent">("sequential");
   const [finalSay, setFinalSay] = useState<"solid_manager" | "hr_calibration">("solid_manager");
+  const [mboSavedMsg, setMboSavedMsg] = useState<string | null>(null);
   const [mboRows, setMboRows] = useState([
     { id: "MBO-1", corporateGoal: "Scale Enterprise Cloud Margin", objective: "Automate CI/CD edge deployments", weight: 50, reviewer: "Paa Kwesi Barnes (Solid Line)" },
     { id: "MBO-2", corporateGoal: "Zero-Defect Compliance", objective: "Achieve 100% audit evidence coverage", weight: 50, reviewer: "Jemima Richards (Dotted Line)" },
@@ -765,7 +766,7 @@ export const MboAndMultiReviewerPanel: React.FC = () => {
         </Button>
       </div>
 
-      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", marginBottom: "0.85rem", fontSize: 12 }}>
+      <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center", marginBottom: "0.85rem", fontSize: 12 }}>
         <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
           Review Sequence:
           <select value={sequenceMode} onChange={(e) => setSequenceMode(e.target.value as any)} style={{ padding: "0.3rem", borderRadius: radii.sm, border: `1px solid ${colors.border}` }}>
@@ -780,6 +781,17 @@ export const MboAndMultiReviewerPanel: React.FC = () => {
             <option value="hr_calibration">HR Calibration Panel</option>
           </select>
         </label>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            setMboSavedMsg(`Saved: ${sequenceMode === "sequential" ? "Sequential" : "Concurrent"} review with ${finalSay === "solid_manager" ? "Solid-Line Manager" : "HR Calibration Panel"} final say.`);
+            setTimeout(() => setMboSavedMsg(null), 3500);
+          }}
+        >
+          Save Sequence
+        </Button>
+        {mboSavedMsg && <span style={{ fontSize: 11, color: colors.emeraldDark, fontWeight: 600 }}>{mboSavedMsg}</span>}
       </div>
 
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.85rem" }}>
