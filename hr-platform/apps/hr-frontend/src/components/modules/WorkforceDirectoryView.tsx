@@ -4,11 +4,12 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useRealSession } from "../../lib/sessionMode";
 import { call } from "./assetApi";
 import { useViewState } from "../../lib/useViewState";
-import { colors, typography, radii, shadows } from "../../design-system/tokens";
+import { colors, typography, radii, shadows, space, focusRing, transitions } from "../../design-system/tokens";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
 import { DataTable, Column } from "../../design-system/DataTable";
+import { MetricCard } from "../../design-system/MetricCard";
 import { SlideOver } from "../../design-system/SlideOver";
 import { formatDate, formatDateRange } from "../../utils/date";
 import { WorkforceMiniDashboard } from "./WorkforceMiniDashboard";
@@ -607,33 +608,61 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
     }
   };
 
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
+
   const selectedAsset = selectedEmployee ? employeeAssetMap.get(selectedEmployee.id) : null;
 
-  return (
-    <div style={{ padding: "1.75rem 2rem", maxWidth: "1440px", margin: "0 auto" }}>
-      {/* Header & Sub-Navigation */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
-              <span style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                Human Resources Information System (HRIS)
-              </span>
-            </div>
-            <h1
-              style={{
-                fontSize: typography.sizes.xl,
-                fontWeight: 800,
-                color: colors.indigoPrimary,
-                letterSpacing: "-0.02em",
-                margin: 0,
-              }}
-            >
-              HRIS Manager & Workforce Directory
-            </h1>
-          </div>
+  const directoryTabs = [
+    { key: "overview" as const, label: "Overview", icon: Icons.CommandCentre },
+    { key: "employees" as const, label: "Employee List", icon: Icons.Users, badge: employees.length },
+    { key: "squads" as const, label: "Groups / Squads", icon: Icons.Layers, badge: squads.length },
+    { key: "contracts" as const, label: "Contracts", icon: Icons.FileText, badge: contracts.filter((c) => c.status !== "ACTIVE").length },
+    { key: "requests" as const, label: "Profile Update Requests", icon: Icons.FileCheck, badge: profileRequests.filter((r) => r.status === "PENDING_HR").length },
+    { key: "redeployment" as const, label: "Redeployment", icon: Icons.TrendingUp, badge: redeployments.length },
+    { key: "schedules" as const, label: "Department Schedules", icon: Icons.Calendar },
+    { key: "audit" as const, label: "Audit Log", icon: Icons.ShieldCheck },
+  ];
 
-          <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (currentIndex + 1) % directoryTabs.length;
+    else if (e.key === "ArrowLeft") nextIndex = (currentIndex - 1 + directoryTabs.length) % directoryTabs.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = directoryTabs.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = directoryTabs[nextIndex];
+    setActiveTab(nextTab.key);
+    document.getElementById(`wd-tab-${nextTab.key}`)?.focus();
+  };
+
+  return (
+    <div style={{ padding: "clamp(1rem, 2.5vw, 1.75rem) clamp(1rem, 3vw, 2rem)", maxWidth: "1440px", margin: "0 auto" }}>
+      {/* Header & Sub-Navigation */}
+      <div style={{ marginBottom: space[5] }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: space[4],
+            marginBottom: space[4],
+          }}
+        >
+          <h1
+            style={{
+              fontSize: typography.sizes.xl,
+              fontWeight: typography.weights.bold,
+              color: colors.textPrimary,
+              letterSpacing: "-0.02em",
+              margin: 0,
+            }}
+          >
+            Workforce Directory
+          </h1>
+
+          <div style={{ display: "flex", gap: space[2], alignItems: "center", flexWrap: "wrap" }}>
             <Button
               variant="outline"
               size="sm"
@@ -655,58 +684,66 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
         {/* HRIS Sub-Navigation Tabs */}
         <div
+          role="tablist"
+          aria-label="Workforce directory sections"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.35rem",
+            flexWrap: "wrap",
+            gap: space[1],
             borderBottom: `1px solid ${colors.border}`,
-            paddingBottom: "0.35rem",
-            overflowX: "auto",
+            paddingBottom: space[2],
           }}
         >
-          {[
-            { key: "overview", label: "Overview", icon: Icons.CommandCentre },
-            { key: "employees", label: "Employee List", icon: Icons.Users, badge: `${employees.length}` },
-            { key: "squads", label: "Groups / Squads", icon: Icons.Layers, badge: `${squads.length}` },
-            { key: "contracts", label: "Contracts", icon: Icons.FileText, badge: `${contracts.filter((c) => c.status !== "ACTIVE").length}` },
-            { key: "requests", label: "Profile Update Requests", icon: Icons.FileCheck, badge: `${profileRequests.filter((r) => r.status === "PENDING_HR").length}` },
-            { key: "redeployment", label: "Redeployment", icon: Icons.TrendingUp, badge: `${redeployments.length}` },
-            { key: "schedules", label: "Department Schedules", icon: Icons.Calendar },
-            { key: "audit", label: "Audit Log", icon: Icons.ShieldCheck },
-          ].map((tab) => {
+          {directoryTabs.map((tab, idx) => {
             const isActive = activeTab === tab.key;
+            const isFocused = focusedControl === `tab-${tab.key}`;
             return (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key as typeof activeTab)}
+                id={`wd-tab-${tab.key}`}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`wd-tabpanel-${tab.key}`}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => setActiveTab(tab.key)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                onFocus={() => setFocusedControl(`tab-${tab.key}`)}
+                onBlur={() => setFocusedControl(null)}
                 style={{
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
                   gap: "0.45rem",
-                  padding: "0.55rem 0.9rem",
+                  padding: "0.5rem 0.85rem",
                   borderRadius: radii.md,
-                  border: "none",
+                  borderTop: "none",
+                  borderLeft: "none",
+                  borderRight: "none",
+                  borderBottom: isActive ? `2px solid ${colors.indigoAction}` : "2px solid transparent",
                   backgroundColor: isActive ? colors.surfaceSubtle : "transparent",
                   color: isActive ? colors.indigoAction : colors.textSecondary,
-                  fontWeight: isActive ? 700 : 500,
+                  fontWeight: isActive ? typography.weights.semibold : typography.weights.medium,
                   fontSize: typography.sizes.xs,
                   cursor: "pointer",
                   whiteSpace: "nowrap",
-                  transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease",
-                  borderBottom: isActive ? `2px solid ${colors.indigoAction}` : "2px solid transparent",
+                  transition: transitions.default,
+                  outline: "none",
+                  boxShadow: isFocused ? focusRing : "none",
                 }}
               >
-                <tab.icon size={14} color={isActive ? colors.indigoAction : colors.textMuted} />
+                <tab.icon size={14} color={isActive ? colors.indigoAction : colors.textMuted} aria-hidden="true" />
                 <span>{tab.label}</span>
-                {tab.badge && (
+                {tab.badge !== undefined && (
                   <span
                     style={{
-                      fontSize: "10px",
-                      fontWeight: 700,
-                      padding: "0.1rem 0.4rem",
+                      fontSize: typography.sizes.xs,
+                      fontWeight: typography.weights.semibold,
+                      padding: "0.05rem 0.45rem",
                       borderRadius: radii.full,
                       backgroundColor: isActive ? colors.indigoAccent : colors.borderSubtle,
                       color: isActive ? colors.surface : colors.textMuted,
+                      ...typography.tabularNums,
                     }}
                   >
                     {tab.badge}
@@ -720,6 +757,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
       {feedback && (
         <div
+          role="status"
           style={{
             padding: "0.75rem 1rem",
             marginBottom: "1.25rem",
@@ -736,6 +774,8 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
         >
           <span>{feedback}</span>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
             style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontWeight: 700 }}
           >
@@ -745,217 +785,150 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 1: HRIS OVERVIEW & HERO BANNER (Screenshot)                           */}
+      {/* TAB 1: HRIS OVERVIEW                                                      */}
       {/* ========================================================================= */}
       {activeTab === "overview" && (
-        <div>
+        <div role="tabpanel" id="wd-tabpanel-overview" aria-labelledby="wd-tab-overview">
           <WorkforceMiniDashboard employees={employees} onOpenFull={() => setActiveTab("employees")} />
-          {/* Welcome Hero Banner (Screenshot) */}
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.xl,
-              border: `1px solid ${colors.border}`,
-              padding: "2rem 2.5rem",
-              marginBottom: "1.5rem",
-              boxShadow: shadows.xs,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              background: "linear-gradient(135deg, rgba(238, 242, 255, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%)",
-            }}
-          >
-            <div>
-              <h2
-                style={{
-                  fontSize: "1.75rem",
-                  fontWeight: 800,
-                  color: colors.indigoPrimary,
-                  letterSpacing: "-0.02em",
-                  margin: "0 0 0.4rem 0",
-                }}
-              >
-                Welcome to your HRIS Manager
-              </h2>
-              <p style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, margin: "0 0 1.25rem 0" }}>
-                Manage employees and their information across Ghana Practice & UK Advisory.
-              </p>
-
-              {/* Action Pills from Screenshot */}
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                {[
-                  { label: "Add an employee", onClick: () => setShowAddModal(true) },
-                  { label: "Active employees", onClick: () => setActiveTab("employees") },
-                  { label: "Approve profile update requests", onClick: () => setActiveTab("requests") },
-                  { label: "Manage approval workflows", onClick: () => (onNavigateToWorkflows ? onNavigateToWorkflows() : onNavigateToSettings?.()) },
-                  { label: "Publish an announcement", onClick: () => setFeedback("Announcement broadcast drafted in Dede AI Daily Brief.") },
-                  { label: "View redeployments", onClick: () => setActiveTab("redeployment") },
-                ].map((pill, idx) => (
-                  <button
-                    key={idx}
-                    onClick={pill.onClick}
-                    style={{
-                      padding: "0.45rem 0.9rem",
-                      borderRadius: radii.full,
-                      border: `1px solid ${colors.border}`,
-                      backgroundColor: colors.surface,
-                      color: colors.indigoPrimary,
-                      fontSize: typography.sizes.xs,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease",
-                      boxShadow: shadows.xs,
-                    }}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Decorative Persona Badge */}
-            <div
-              style={{
-                width: "120px",
-                height: "120px",
-                borderRadius: "50%",
-                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#ffffff",
-                boxShadow: shadows.md,
-                flexShrink: 0,
-              }}
-            >
-              <Icons.Users size={56} />
-            </div>
-          </div>
 
           {/* Top 4 Metrics Cards: each one drills into the tab that holds the underlying records */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.75rem" }}>
-            {[
-              { icon: <Icons.Users size={24} />, value: "91", label: "Total Employees", tab: "employees" as const },
-              { icon: <Icons.TrendingUp size={24} />, value: "2", label: "Total Redeployments", tab: "redeployment" as const },
-              { icon: <Icons.Calendar size={24} />, value: "25 Years", label: "Employees Average Age", tab: "employees" as const },
-              { icon: <Icons.ShieldCheck size={24} />, value: "7 yrs 4 d", label: "Employees Ave. LoS", tab: "employees" as const },
-            ].map((m) => (
-              <button
-                key={m.label}
-                type="button"
-                onClick={() => setActiveTab(m.tab)}
-                title={`Open ${m.tab === "employees" ? "the employee directory" : "redeployments"}`}
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radii.lg,
-                  border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "1rem",
-                  boxShadow: shadows.xs,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  font: "inherit",
-                  transition: "border-color 0.15s ease, transform 0.15s ease",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = colors.indigoAction;
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = colors.border;
-                  e.currentTarget.style.transform = "translateY(0)";
-                }}
-              >
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "50%",
-                    backgroundColor: "rgba(16, 185, 129, 0.15)",
-                    color: "#059669",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {m.icon}
-                </div>
-                <div>
-                  <div style={{ fontSize: "1.75rem", fontWeight: 800, color: colors.textPrimary, lineHeight: 1 }}>{m.value}</div>
-                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, marginTop: "4px" }}>{m.label}</div>
-                  <div style={{ fontSize: "11px", color: colors.indigoAction, fontWeight: 600, marginTop: "4px" }}>View records →</div>
-                </div>
-              </button>
-            ))}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: space[4],
+              marginBottom: space[5],
+            }}
+          >
+            <MetricCard
+              label="Total Employees"
+              value="91"
+              subtext="View employee directory →"
+              icon={<Icons.Users size={16} />}
+              variant="indigo"
+              onClick={() => setActiveTab("employees")}
+            />
+            <MetricCard
+              label="Total Redeployments"
+              value="2"
+              subtext="View redeployments →"
+              icon={<Icons.TrendingUp size={16} />}
+              variant="emerald"
+              onClick={() => setActiveTab("redeployment")}
+            />
+            <MetricCard
+              label="Employees Average Age"
+              value="25 Years"
+              subtext="View employee directory →"
+              icon={<Icons.Calendar size={16} />}
+              variant="blue"
+              onClick={() => setActiveTab("employees")}
+            />
+            <MetricCard
+              label="Employees Ave. LoS"
+              value="7 yrs 4 d"
+              subtext="View employee directory →"
+              icon={<Icons.ShieldCheck size={16} />}
+              variant="neutral"
+              onClick={() => setActiveTab("employees")}
+            />
           </div>
 
           {/* Dede AI Headcount & Mobility Briefing */}
           <div
             style={{
-              backgroundColor: "rgba(99, 102, 241, 0.04)",
-              border: `1px solid rgba(99, 102, 241, 0.2)`,
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              borderLeft: `3px solid ${colors.indigoAccent}`,
               borderRadius: radii.lg,
-              padding: "1.25rem 1.5rem",
-              marginBottom: "1.5rem",
+              padding: `${space[4]} ${space[5]}`,
+              marginBottom: space[5],
               display: "flex",
               alignItems: "flex-start",
-              gap: "1rem",
+              gap: space[4],
+              boxShadow: shadows.xs,
             }}
           >
             <div
+              aria-hidden="true"
               style={{
-                width: "36px",
-                height: "36px",
+                width: "32px",
+                height: "32px",
                 borderRadius: radii.md,
-                backgroundColor: colors.indigoAccent,
+                backgroundColor: colors.indigoSubtle,
+                color: colors.indigoAccent,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: colors.surface,
                 flexShrink: 0,
               }}
             >
-              <Icons.Sparkles size={20} />
+              <Icons.Sparkles size={18} />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
-                <span style={{ fontWeight: 800, color: colors.indigoPrimary, fontSize: typography.sizes.sm }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: space[2], marginBottom: space[1] }}>
+                <span style={{ fontWeight: typography.weights.bold, color: colors.textPrimary, fontSize: typography.sizes.sm }}>
                   Dede — Workforce Mobility & Statutory Census
                 </span>
+                <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => (onNavigateToWorkflows ? onNavigateToWorkflows() : onNavigateToSettings?.())}
+                  >
+                    Manage approval workflows
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFeedback("Announcement broadcast drafted in Dede AI Daily Brief.")}
+                  >
+                    Publish an announcement
+                  </Button>
+                </div>
               </div>
-              <p style={{ margin: 0, fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.5 }}>
-                Current workforce headcount stands at <strong>54 staff</strong> across London HQ and Accra Practice. <strong>100% of Ghanaian employees</strong> possess validated Ghana Card PINs and verified SSNIT pension accounts. <strong>{redeployments.length} internal redeployments</strong> are active this quarter, cutting external recruitment costs by <strong>GH₵85,000</strong>.
+              <p style={{ margin: 0, fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.55 }}>
+                Current workforce headcount stands at <strong>54 staff</strong> across London HQ and Accra Practice. <strong>100% of Ghanaian employees</strong> possess validated Ghana Card PINs and verified SSNIT pension accounts. <strong style={typography.tabularNums}>{redeployments.length} internal redeployments</strong> are active this quarter, cutting external recruitment costs by <strong>GH₵85,000</strong>.
               </p>
-              <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.75rem" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: space[4], marginTop: space[3] }}>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("employees")}
+                  onFocus={() => setFocusedControl("dede-employees")}
+                  onBlur={() => setFocusedControl(null)}
                   style={{
                     backgroundColor: "transparent",
                     border: "none",
-                    padding: 0,
+                    padding: "2px 4px",
+                    borderRadius: radii.sm,
                     fontSize: typography.sizes.xs,
                     color: colors.indigoAction,
-                    fontWeight: 700,
+                    fontWeight: typography.weights.semibold,
                     cursor: "pointer",
                     textDecoration: "underline",
+                    outline: "none",
+                    boxShadow: focusedControl === "dede-employees" ? focusRing : "none",
                   }}
                 >
                   Browse Employee Directory ({employees.length}) →
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("contracts")}
+                  onFocus={() => setFocusedControl("dede-contracts")}
+                  onBlur={() => setFocusedControl(null)}
                   style={{
                     backgroundColor: "transparent",
                     border: "none",
-                    padding: 0,
+                    padding: "2px 4px",
+                    borderRadius: radii.sm,
                     fontSize: typography.sizes.xs,
                     color: colors.emeraldDark,
-                    fontWeight: 700,
+                    fontWeight: typography.weights.semibold,
                     cursor: "pointer",
                     textDecoration: "underline",
+                    outline: "none",
+                    boxShadow: focusedControl === "dede-contracts" ? focusRing : "none",
                   }}
                 >
                   Review Contracts Due for Renewal (2) →
