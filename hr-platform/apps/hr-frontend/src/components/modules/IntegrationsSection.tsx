@@ -194,6 +194,17 @@ const DEMO_INTEGRATIONS: IntegrationRow[] = [
     ],
     status: { status: "ready" },
   },
+  {
+    provider: "coursera",
+    label: "Coursera Enterprise LMS",
+    purpose: "Course catalogue sync, employee learning assignments, and completion tracking",
+    connection: { label: "Coursera Enterprise", enabled: false, baseUrl: "https://api.coursera.org/ent/api/businesses.v1", secretRefs: { clientId: "COURSERA_CLIENT_ID", clientSecret: "COURSERA_CLIENT_SECRET" }, updatedAt: "2026-05-10" },
+    slots: [
+      { slot: "clientId", secretName: "COURSERA_CLIENT_ID", present: false },
+      { slot: "clientSecret", secretName: "COURSERA_CLIENT_SECRET", present: false },
+    ],
+    status: { status: "disabled" },
+  },
 ];
 
 export const IntegrationsSection: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
