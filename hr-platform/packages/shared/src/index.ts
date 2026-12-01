@@ -15,3 +15,4 @@ export * from "./assets";
 export * from "./performanceEngine";
 export * from "./mboScoring";
 export * from "./buildScoringEngine";
+export * from "./dedeHelpCorpus";

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { retrieveDedeHelp, type HelpAudience } from "@hr-platform/shared";
 import { API_BASE, DEMO_LOGIN, SESSION_COOKIE } from "../../../lib/session";
 
 // Dede, the ScoReview assistant. Server-side only: the Anthropic key stays in the environment (ANTHROPIC_API_KEY)
@@ -37,8 +38,16 @@ function isSameOrigin(req: NextRequest): boolean {
   }
 }
 
+function mapToHelpAudience(role?: string | null): HelpAudience {
+  const r = (role ?? "").toUpperCase();
+  if (r.includes("HR") || r.includes("ADMIN")) return "hr-admin";
+  if (r.includes("EXEC") || r.includes("DIRECTOR") || r.includes("CEO")) return "executive";
+  if (r.includes("MANAGER") || r.includes("LEAD") || r.includes("SUPERVISOR")) return "manager";
+  return "employee";
+}
+
 // The caller must hold a session the API accepts. The token stays in its httpOnly cookie; the API verifies it.
-async function hasValidSession(req: NextRequest): Promise<string | null> {
+async function hasValidSession(req: NextRequest): Promise<{ token: string; audience: HelpAudience } | null> {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
@@ -46,7 +55,9 @@ async function hasValidSession(req: NextRequest): Promise<string | null> {
       headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
-    return res.ok ? token : null;
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => ({}))) as { role?: string };
+    return { token, audience: mapToHelpAudience(data.role) };
   } catch {
     return null;
   }
@@ -87,24 +98,8 @@ function parseTurns(body: unknown): Turn[] | null {
   return turns;
 }
 
-function getLocalDedeAnswer(query: string): string {
-  const q = query.toLowerCase();
-  if (q.includes("leave") || q.includes("holiday") || q.includes("vacation") || q.includes("time off") || q.includes("roster")) {
-    return "To manage your leave in ScoReview:\n\n1. Navigate to **Leave & Roster** in the navigation bar.\n2. Click **Apply for Leave** to select your leave type (Annual, Sick, Study, or Compassionate).\n3. Choose your date range—your squad coverage and team clash risk will be automatically evaluated in real-time.\n4. Submit your request for Line Manager and HR endorsement.";
-  }
-  if (q.includes("objective") || q.includes("goal") || q.includes("kr") || q.includes("bsc") || q.includes("okr") || q.includes("strategy")) {
-    return "In ScoReview, objectives are governed under your cycle's active framework (Balanced Scorecard or OKR):\n\n• For **Balanced Scorecard (BSC)**, objectives are distributed across four perspectives: Financial, Customer, Internal Business Processes, and Learning & Growth.\n• Each objective has a target metric and weight. Ensure your weights total exactly 100% before submitting to your manager for approval.\n• Approved objectives are locked against mid-cycle tampering to maintain audit integrity.";
-  }
-  if (q.includes("scale") || q.includes("rating") || q.includes("score") || q.includes("calibrate") || q.includes("appraisal") || q.includes("review")) {
-    return "ScoReview utilizes an executive 5-point calibrated rating scale:\n\n• **5.0 - Exceptional Performance**: Consistently exceeds all expectations.\n• **4.0 - Exceeds Target Expectations**: High achiever across major objectives.\n• **3.0 - Meets Target Expectations**: Fully meets agreed core responsibilities.\n• **2.0 - Needs Development**: Requires performance improvement plan.\n• **1.0 - Unsatisfactory**: Substantially below performance thresholds.\n\nAppraisals progress through Self-Assessment, Line Manager Review, and Calibration Board approval.";
-  }
-  if (q.includes("organogram") || q.includes("hierarchy") || q.includes("reporting") || q.includes("manager") || q.includes("solid") || q.includes("dotted")) {
-    return "You can view the interactive organization structure under **Organogram** in the navigation bar:\n\n• **Solid Lines** represent direct administrative line managers who approve leave and performance appraisals.\n• **Dotted Lines** represent functional or project/matrix alignment (e.g. Squad Leads or Practice Directors).\n• Use the toggle filters at the top of the Organogram to switch between solid and dotted reporting relationships.";
-  }
-  if (q.includes("document") || q.includes("certificate") || q.includes("policy") || q.includes("contract") || q.includes("id")) {
-    return "To manage your documents in ScoReview:\n\n1. Open **Document Centre** from the navigation bar.\n2. You can view company governance documents (Code of Conduct, Whistleblowing, Policies & Handbooks) and submit required employee documents (National ID, Academic Certificates, Signed Contract).\n3. HR Admin verifies all uploaded credentials for compliance.";
-  }
-  return "I'm Dede, your ScoReview AI assistant. You can ask me how to apply for leave, submit performance objectives, check the 5-point appraisal rating scale, navigate the company organogram, or upload compliance documents. How can I assist you today?";
+function getLocalDedeAnswer(query: string, audience: HelpAudience = "employee"): string {
+  return retrieveDedeHelp(query, audience).answer;
 }
 
 export async function POST(req: NextRequest) {
@@ -124,17 +119,26 @@ export async function POST(req: NextRequest) {
   // Only signed-in staff reach the model. Demo mode (no real sign-in) gets the built-in answers only.
   const session = await hasValidSession(req);
   if (!session) {
-    if (DEMO_LOGIN) return NextResponse.json({ reply: getLocalDedeAnswer(lastUserTurn.content) });
+    if (DEMO_LOGIN) return NextResponse.json({ reply: getLocalDedeAnswer(lastUserTurn.content, "manager") });
     return NextResponse.json({ error: "Please sign in to use Dede." }, { status: 401 });
   }
-  if (!withinRateLimit(session)) {
+  if (!withinRateLimit(session.token)) {
     return NextResponse.json({ error: "Dede is getting a lot of questions. Try again in a minute." }, { status: 429 });
+  }
+
+  const retrieval = retrieveDedeHelp(lastUserTurn.content, session.audience);
+  if (retrieval.confidence === "permission_denied" || retrieval.confidence === "disambiguate") {
+    return NextResponse.json({ reply: retrieval.answer }, { headers: { "Cache-Control": "no-store" } });
   }
 
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) {
-    return NextResponse.json({ reply: getLocalDedeAnswer(lastUserTurn.content) });
+    return NextResponse.json({ reply: retrieval.answer });
   }
+
+  const groundedPrompt = retrieval.article
+    ? `${SYSTEM_PROMPT}\n\nAuthoritative Help Article (${retrieval.article.article_id} — ${retrieval.article.title}):\n${retrieval.answer}\n\nUser Role: ${session.audience}. Cite the article title/ID in your response and never invent features.`
+    : `${SYSTEM_PROMPT}\n\nUser Role: ${session.audience}.`;
 
   let reply = "";
   let lastError = "";
@@ -143,7 +147,7 @@ export async function POST(req: NextRequest) {
       const upstream = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model, max_tokens: 600, system: SYSTEM_PROMPT, messages: turns }),
+        body: JSON.stringify({ model, max_tokens: 600, system: groundedPrompt, messages: turns }),
         cache: "no-store",
       });
       if (upstream.ok) {
@@ -162,7 +166,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!reply) {
-    reply = getLocalDedeAnswer(lastUserTurn.content);
+    reply = retrieval.answer;
   }
 
   return NextResponse.json(
