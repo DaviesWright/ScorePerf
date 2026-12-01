@@ -942,254 +942,321 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       {/* ========================================================================= */}
       {/* TAB 2: EMPLOYEE LIST (Full Workforce Directory)                           */}
       {/* ========================================================================= */}
-      {activeTab === "employees" && (
-        <div>
-          <EmployeeBulkUploadPanel />
-          <EmployeeFourSectionProfilePanel />
-          {/* Filter and Search Bar */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "1rem",
-              marginBottom: "1rem",
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: 1, maxWidth: "600px" }}>
+      {activeTab === "employees" && (() => {
+        const hasActiveFilters = Boolean(search) || selectedDept !== "ALL" || selectedTeam !== "ALL";
+        const csvEscape = (val: string) => `"${val.replace(/"/g, '""')}"`;
+
+        const employeeColumns: Column<EmployeeRecord>[] = [
+          {
+            header: "Employee",
+            sortValue: (emp) => `${emp.first_name} ${emp.last_name}`,
+            accessor: (emp) => (
+              <div style={{ display: "flex", alignItems: "center", gap: space[3], minWidth: "200px" }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    backgroundColor: colors.indigoSubtle,
+                    border: `1px solid ${colors.indigoBorder}`,
+                    color: colors.indigoPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: typography.sizes.xs,
+                    fontWeight: typography.weights.bold,
+                    flexShrink: 0,
+                  }}
+                >
+                  {emp.first_name[0]}
+                  {emp.last_name[0]}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary, fontSize: typography.sizes.sm }}>
+                    {emp.first_name} {emp.last_name}
+                  </div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, ...typography.tabularNums }}>
+                    {emp.staff_id || `SEN-${String(emp.id).padStart(4, "0")}`} · {emp.email}
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            header: "Practice / Department",
+            sortValue: (emp) => emp.department_name || "General Advisory",
+            accessor: (emp) => (
+              <span style={{ color: colors.textSecondary, fontSize: typography.sizes.xs }}>
+                {emp.department_name || "General Advisory"}
+              </span>
+            ),
+          },
+          {
+            header: "Team / Squad",
+            sortValue: (emp) => emp.team_name || "General Workforce Squad",
+            accessor: (emp) => (
+              <Badge variant="info" size="sm">
+                {emp.team_name || "General Workforce Squad"}
+              </Badge>
+            ),
+          },
+          {
+            header: "Corporate role",
+            sortValue: (emp) => emp.role,
+            accessor: (emp) => (
+              <Badge variant="neutral" size="sm">
+                {emp.role.replace("_", " ").toUpperCase()}
+              </Badge>
+            ),
+          },
+          {
+            header: "Allocated hardware",
+            accessor: (emp) => {
+              const asset = employeeAssetMap.get(emp.id);
+              return asset ? (
+                <div style={{ display: "flex", alignItems: "center", gap: space[1], flexWrap: "wrap", fontSize: typography.sizes.xs }}>
+                  <span style={{ fontFamily: typography.fontMono, color: colors.textPrimary, ...typography.tabularNums }}>
+                    {asset.asset_code}
+                  </span>
+                  <span style={{ color: colors.textMuted }}>· {asset.name}</span>
+                </div>
+              ) : (
+                <span style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>Unassigned</span>
+              );
+            },
+          },
+          {
+            header: "Status",
+            sortValue: (emp) => (emp.is_active ? "Active" : "On Leave"),
+            accessor: (emp) => (
+              <Badge variant={emp.is_active ? "success" : "neutral"} size="sm" dot>
+                {emp.is_active ? "Active" : "On Leave"}
+              </Badge>
+            ),
+          },
+          {
+            header: "Action",
+            align: "right",
+            accessor: () => (
+              <span style={{ fontSize: typography.sizes.xs, color: colors.indigoAction, fontWeight: typography.weights.semibold, whiteSpace: "nowrap" }}>
+                Profile →
+              </span>
+            ),
+          },
+        ];
+
+        return (
+          <div role="tabpanel" id="wd-tabpanel-employees" aria-labelledby="wd-tab-employees">
+            <EmployeeBulkUploadPanel />
+            <EmployeeFourSectionProfilePanel />
+
+            {/* Filter and Search Toolbar */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: space[3],
+                marginBottom: space[4],
+                flexWrap: "wrap",
+              }}
+            >
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.5rem",
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radii.md,
-                  padding: "0.4rem 0.75rem",
-                  flex: 1,
+                  gap: space[2],
+                  flex: "1 1 320px",
+                  minWidth: 0,
+                  flexWrap: "wrap",
                 }}
               >
-                <Icons.Search size={15} color={colors.textMuted} />
-                <input
-                  type="text"
-                  placeholder="Filter by name, email, role, or Staff ID..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                <div
                   style={{
-                    border: "none",
-                    outline: "none",
-                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: space[2],
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${focusedControl === "emp-search" ? colors.borderFocus : colors.border}`,
+                    borderRadius: radii.md,
+                    padding: "0.4rem 0.75rem",
+                    flex: "1 1 220px",
+                    minWidth: 0,
+                    boxShadow: focusedControl === "emp-search" ? focusRing : "none",
+                    transition: transitions.default,
+                  }}
+                >
+                  <Icons.Search size={15} color={colors.textMuted} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Search employees by name, email, role, team, or staff ID"
+                    placeholder="Filter by name, email, role, or Staff ID..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onFocus={() => setFocusedControl("emp-search")}
+                    onBlur={() => setFocusedControl(null)}
+                    style={{
+                      border: "none",
+                      outline: "none",
+                      width: "100%",
+                      minWidth: 0,
+                      fontSize: typography.sizes.sm,
+                      color: colors.textPrimary,
+                      backgroundColor: "transparent",
+                    }}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearch("")}
+                      onFocus={() => setFocusedControl("emp-search-clear")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: colors.textMuted,
+                        cursor: "pointer",
+                        padding: "2px",
+                        borderRadius: radii.sm,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        outline: "none",
+                        boxShadow: focusedControl === "emp-search-clear" ? focusRing : "none",
+                      }}
+                    >
+                      <Icons.X size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  aria-label="Filter by practice or department"
+                  value={selectedDept}
+                  onChange={(e) => setSelectedDept(e.target.value)}
+                  onFocus={() => setFocusedControl("emp-dept")}
+                  onBlur={() => setFocusedControl(null)}
+                  style={{
+                    padding: "0.45rem 0.85rem",
+                    borderRadius: radii.md,
+                    border: `1px solid ${focusedControl === "emp-dept" ? colors.borderFocus : colors.border}`,
+                    backgroundColor: colors.surface,
                     fontSize: typography.sizes.sm,
                     color: colors.textPrimary,
-                    backgroundColor: "transparent",
+                    outline: "none",
+                    cursor: "pointer",
+                    flex: "1 1 160px",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxShadow: focusedControl === "emp-dept" ? focusRing : "none",
                   }}
-                />
-                {search && (
-                  <button
-                    onClick={() => setSearch("")}
-                    style={{ background: "none", border: "none", color: colors.textMuted, cursor: "pointer", padding: 0 }}
+                >
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept === "ALL" ? "All Practices" : dept}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by team or squad"
+                  value={selectedTeam}
+                  onChange={(e) => setSelectedTeam(e.target.value)}
+                  onFocus={() => setFocusedControl("emp-team")}
+                  onBlur={() => setFocusedControl(null)}
+                  style={{
+                    padding: "0.45rem 0.85rem",
+                    borderRadius: radii.md,
+                    border: `1px solid ${focusedControl === "emp-team" ? colors.borderFocus : colors.border}`,
+                    backgroundColor: colors.surface,
+                    fontSize: typography.sizes.sm,
+                    color: colors.textPrimary,
+                    outline: "none",
+                    cursor: "pointer",
+                    flex: "1 1 180px",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxShadow: focusedControl === "emp-team" ? focusRing : "none",
+                  }}
+                >
+                  {teams.map((t) => (
+                    <option key={t} value={t}>
+                      {t === "ALL" ? "All Teams / Squads" : t}
+                    </option>
+                  ))}
+                </select>
+
+                {hasActiveFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearch("");
+                      setSelectedDept("ALL");
+                      setSelectedTeam("ALL");
+                    }}
                   >
-                    <Icons.X size={14} />
-                  </button>
+                    Clear filters
+                  </Button>
                 )}
               </div>
 
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                style={{
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: radii.md,
-                  border: `1px solid ${colors.border}`,
-                  backgroundColor: colors.surface,
-                  fontSize: typography.sizes.sm,
-                  color: colors.textPrimary,
-                  outline: "none",
-                  cursor: "pointer",
-                }}
-              >
-                {departments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept === "ALL" ? "All Practices" : dept}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selectedTeam}
-                onChange={(e) => setSelectedTeam(e.target.value)}
-                style={{
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: radii.md,
-                  border: `1px solid ${colors.border}`,
-                  backgroundColor: colors.surface,
-                  fontSize: typography.sizes.sm,
-                  color: colors.textPrimary,
-                  outline: "none",
-                  cursor: "pointer",
-                }}
-              >
-                {teams.map((t) => (
-                  <option key={t} value={t}>
-                    {t === "ALL" ? "All Teams / Squads" : t}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const csv = "STAFF_ID,NAME,EMAIL,ROLE,DEPARTMENT,TEAM,STATUS\n" +
-                    filteredEmployees.map((e) => `"${e.staff_id || "SEN-N/A"}","${e.first_name} ${e.last_name}","${e.email}","${e.role}","${e.department_name || "General"}","${e.team_name || "General Workforce Squad"}","${e.is_active ? "Active" : "On Leave"}"`).join("\n");
-                  const blob = new Blob([csv], { type: "text/csv" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `scoreview_workforce_${new Date().toISOString().slice(0, 10)}.csv`;
-                  a.click();
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                  <Icons.Download size={13} />
-                  <span>Export CSV</span>
-                </span>
-              </Button>
-              <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
-                Showing <span style={{ fontWeight: 600, color: colors.textPrimary }}>{filteredEmployees.length}</span> of {employees.length} employees
+              <div style={{ display: "flex", alignItems: "center", gap: space[3], flexWrap: "wrap" }}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const csv =
+                      "STAFF_ID,NAME,EMAIL,ROLE,DEPARTMENT,TEAM,STATUS\n" +
+                      filteredEmployees
+                        .map((e) =>
+                          [
+                            e.staff_id || "SEN-N/A",
+                            `${e.first_name} ${e.last_name}`,
+                            e.email,
+                            e.role,
+                            e.department_name || "General",
+                            e.team_name || "General Workforce Squad",
+                            e.is_active ? "Active" : "On Leave",
+                          ]
+                            .map(csvEscape)
+                            .join(","),
+                        )
+                        .join("\n");
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `scoreview_workforce_${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 0);
+                  }}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                    <Icons.Download size={13} aria-hidden="true" />
+                    <span>Export CSV</span>
+                  </span>
+                </Button>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, ...typography.tabularNums }}>
+                  Showing <span style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary }}>{filteredEmployees.length}</span> of {employees.length} employees
+                </div>
               </div>
             </div>
+
+            {/* Directory Table */}
+            <DataTable
+              columns={employeeColumns}
+              data={filteredEmployees}
+              keyExtractor={(emp) => emp.id}
+              selectedKey={selectedEmployee?.id ?? null}
+              onRowClick={(emp) => setSelectedEmployee(emp)}
+              emptyMessage="No employees match the current search or filter criteria."
+            />
           </div>
-
-          {/* Directory Table */}
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EMPLOYEE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PRACTICE / DEPARTMENT</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TEAM / SQUAD</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>CORPORATE ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>ALLOCATED HARDWARE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEmployees.map((emp) => {
-                  const asset = employeeAssetMap.get(emp.id);
-                  return (
-                    <tr
-                      key={emp.id}
-                      style={{ borderBottom: `1px solid ${colors.borderSubtle}`, cursor: "pointer" }}
-                      onClick={() => setSelectedEmployee(emp)}
-                    >
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                          <div
-                            style={{
-                              width: "32px",
-                              height: "32px",
-                              borderRadius: "50%",
-                              backgroundColor: colors.indigoAccent,
-                              color: "#ffffff",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontSize: "12px",
-                              fontWeight: 700,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {emp.first_name[0]}{emp.last_name[0]}
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary }}>
-                              {emp.first_name} {emp.last_name}
-                            </div>
-                            <div style={{ fontSize: "11px", color: colors.textMuted }}>
-                              {emp.staff_id || `SEN-${String(emp.id).padStart(4, "0")}`} • {emp.email}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem", color: colors.textSecondary }}>
-                        {emp.department_name || "General Advisory"}
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.35rem",
-                            padding: "0.2rem 0.55rem",
-                            borderRadius: radii.full,
-                            backgroundColor: "#eff6ff",
-                            border: "1px solid #bfdbfe",
-                            color: "#1d4ed8",
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          <Icons.Layers size={11} color="#2563eb" />
-                          <span>{emp.team_name || "General Workforce Squad"}</span>
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 700, padding: "0.15rem 0.45rem", borderRadius: radii.sm, backgroundColor: colors.surfaceSubtle, color: colors.textPrimary }}>
-                          {emp.role.replace("_", " ").toUpperCase()}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        {asset ? (
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                            <span style={{ fontFamily: typography.fontMono, fontSize: "11px", color: colors.textPrimary }}>
-                              {asset.asset_code}
-                            </span>
-                            <span style={{ fontSize: "11px", color: colors.textMuted }}>
-                              • {asset.name}
-                            </span>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: "11px", color: colors.textMuted }}>Unassigned</span>
-                        )}
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <Badge variant={emp.is_active ? "success" : "neutral"} size="sm" dot>
-                          {emp.is_active ? "Active" : "On Leave"}
-                        </Badge>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                        <span style={{ fontSize: "11px", color: colors.brandBlue, fontWeight: 600 }}>
-                          Profile →
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 3: EMPLOYEE GROUPS / SQUADS (Screenshot item 2b)                      */}
