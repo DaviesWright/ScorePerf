@@ -517,6 +517,13 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
   ]);
 
   // Check-ins State
+  const [selectedNineBox, setSelectedNineBox] = useState<{
+    box: string;
+    pot: string;
+    perf: string;
+    names: string[];
+    alert: string;
+  } | null>(null);
   const [includedCheckInIds, setIncludedCheckInIds] = useState<Record<number, boolean>>({ 101: true, 102: true, 103: true, 104: true });
   const [checkIns, setCheckIns] = useState<CheckInRecord[]>([
     {
@@ -2774,18 +2781,31 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 { box: "Risk / Talent Action", pot: "Low Potential", perf: "Low Performance", staff: "1 Employee", names: ["E. Quaye"], alert: "8-Week PIP ⚠️" },
                 { box: "Solid Professional", pot: "Low Potential", perf: "Moderate Performance", staff: "3 Employees", names: ["B. Appiah"], alert: "Specialist" },
                 { box: "Trusted Master", pot: "Low Potential", perf: "High Performance", staff: "2 Employees", names: ["Jemima Richards"], alert: "Flight Risk Alert 🚨" },
-              ].map((q, idx) => (
+              ].map((q, idx) => {
+                const isSelected = selectedNineBox?.box === q.box;
+                return (
                 <div
                   key={idx}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedNineBox({ box: q.box, pot: q.pot, perf: q.perf, names: q.names, alert: q.alert })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedNineBox({ box: q.box, pot: q.pot, perf: q.perf, names: q.names, alert: q.alert });
+                    }
+                  }}
                   style={{
                     padding: "1rem",
                     borderRadius: radii.md,
                     backgroundColor: q.box.includes("HiPo") ? "#f0fdf4" : q.box.includes("Risk") ? "#fef2f2" : colors.surfaceSubtle,
-                    border: `1px solid ${q.box.includes("HiPo") ? "#bbf7d0" : q.box.includes("Risk") ? "#fecaca" : colors.border}`,
+                    border: `2px solid ${isSelected ? colors.indigoAction : q.box.includes("HiPo") ? "#bbf7d0" : q.box.includes("Risk") ? "#fecaca" : colors.border}`,
                     minHeight: "130px",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "space-between",
+                    cursor: "pointer",
+                    transition: "border-color 0.15s ease, transform 0.1s ease",
                   }}
                 >
                   <div>
@@ -2806,11 +2826,13 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                     </div>
                   </div>
 
-                  <div style={{ marginTop: "0.5rem", fontSize: "10px", fontWeight: 700, color: q.alert.includes("HiPo") || q.alert.includes("⭐") ? "#16a34a" : q.alert.includes("🚨") || q.alert.includes("⚠️") ? "#dc2626" : colors.indigoAction }}>
-                    {q.alert}
+                  <div style={{ marginTop: "0.5rem", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "10px", fontWeight: 700, color: q.alert.includes("HiPo") || q.alert.includes("⭐") ? "#16a34a" : q.alert.includes("🚨") || q.alert.includes("⚠️") ? "#dc2626" : colors.indigoAction }}>
+                    <span>{q.alert}</span>
+                    <span style={{ color: colors.indigoAction }}>Inspect →</span>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -4389,65 +4411,161 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
-              {/* Box 1: High Potential, Low Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(249, 115, 22, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: "#c2410c", textTransform: "uppercase" }}>Enigma (High Pot / Low Perf)</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Kwame Mensah</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>Assembly Operations</div>
+              {[
+                { box: "Enigma (High Pot / Low Perf)", pot: "High Potential", perf: "Low Performance", names: ["Kwame Mensah — Assembly Operations"], alert: "Needs Mentorship & Role Fit Review", bg: "rgba(249, 115, 22, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: "#c2410c" },
+                { box: "High Potential (Growth)", pot: "High Potential", perf: "Moderate Performance", names: ["Doreen Wesley — Customer Service"], alert: "Accelerate Development", bg: "rgba(99, 102, 241, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: colors.indigoPrimary },
+                { box: "★ Star (Top Talent)", pot: "High Potential", perf: "High Performance", names: ["Philip Aryee — Senior Edge Consultant"], alert: "Executive Pipeline ⭐", bg: "rgba(16, 185, 129, 0.08)", border: "2px solid #10b981", labelColor: "#065f46" },
+                { box: "Dilemma", pot: "Moderate Potential", perf: "Low Performance", names: [], alert: "Review Coaching Plan", bg: colors.surfaceSubtle, border: `1px solid ${colors.borderSubtle}`, labelColor: colors.textMuted },
+                { box: "Core Contributor", pot: "Moderate Potential", perf: "Moderate Performance", names: ["Julian Vance — Advisory Practice"], alert: "Stable Core", bg: "rgba(37, 99, 235, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: colors.brandBlue },
+                { box: "High Performer", pot: "Moderate Potential", perf: "High Performance", names: ["Benedicta Agbesi — People & Culture"], alert: "Reward & Retain", bg: "rgba(16, 185, 129, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: "#065f46" },
+                { box: "Underperformer / PIP Candidate", pot: "Low Potential", perf: "Low Performance", names: [], alert: "PIP Remediation Review", bg: "rgba(239, 68, 68, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: "#b91c1c" },
+                { box: "Effective Specialist", pot: "Low Potential", perf: "Moderate Performance", names: ["Jemima Richards — HR Head"], alert: "Specialist Track", bg: colors.surfaceSubtle, border: `1px solid ${colors.borderSubtle}`, labelColor: colors.textMuted },
+                { box: "Trusted Professional", pot: "Low Potential", perf: "High Performance", names: ["Adjoa Bediako — HRIS & Analytics"], alert: "Retention & Recognition", bg: "rgba(16, 185, 129, 0.05)", border: `1px solid ${colors.borderSubtle}`, labelColor: "#065f46" },
+              ].map((cell) => (
+                <div
+                  key={cell.box}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedNineBox({ box: cell.box, pot: cell.pot, perf: cell.perf, names: cell.names, alert: cell.alert })}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedNineBox({ box: cell.box, pot: cell.pot, perf: cell.perf, names: cell.names, alert: cell.alert });
+                    }
+                  }}
+                  style={{
+                    padding: "1rem",
+                    borderRadius: radii.md,
+                    border: selectedNineBox?.box === cell.box ? `2px solid ${colors.indigoAction}` : cell.border,
+                    backgroundColor: cell.bg,
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                    <span style={{ fontSize: "10px", fontWeight: 700, color: cell.labelColor, textTransform: "uppercase" }}>{cell.box}</span>
+                    <span style={{ fontSize: "10px", fontWeight: 700, color: colors.indigoAction }}>Inspect →</span>
+                  </div>
+                  {cell.names.length > 0 ? (
+                    cell.names.map((n) => (
+                      <div key={n} style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>
+                        {n}
+                      </div>
+                    ))
+                  ) : (
+                    <div style={{ fontSize: "11px", color: colors.textMuted, marginTop: "0.35rem" }}>0 Direct Reports</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 9-Box Quadrant Detail Modal */}
+      {selectedNineBox && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.45)",
+            backdropFilter: "blur(3px)",
+            zIndex: 130,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+          }}
+          onClick={() => setSelectedNineBox(null)}
+        >
+          <div
+            role="dialog"
+            aria-label={`9-Box Quadrant: ${selectedNineBox.box}`}
+            style={{
+              width: "100%",
+              maxWidth: 520,
+              backgroundColor: colors.surface,
+              borderRadius: radii.lg,
+              border: `1px solid ${colors.border}`,
+              boxShadow: shadows.lg,
+              overflow: "hidden",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ padding: "1.15rem 1.4rem", borderBottom: `1px solid ${colors.border}`, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase" }}>
+                  {selectedNineBox.pot} • {selectedNineBox.perf}
+                </div>
+                <h3 style={{ margin: "0.2rem 0 0", fontSize: typography.sizes.md, fontWeight: 700, color: colors.textPrimary }}>
+                  {selectedNineBox.box}
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close 9-box detail"
+                onClick={() => setSelectedNineBox(null)}
+                style={{ background: "none", border: "none", cursor: "pointer", color: colors.textMuted }}
+              >
+                <Icons.X size={18} />
+              </button>
+            </div>
+
+            <div style={{ padding: "1.25rem 1.4rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+              <div style={{ padding: "0.65rem 0.9rem", borderRadius: radii.md, backgroundColor: colors.indigoSubtle, border: `1px solid ${colors.indigoBorder}`, fontSize: typography.sizes.xs, color: colors.indigoPrimary, fontWeight: 600 }}>
+                Recommended Action: {selectedNineBox.alert}
               </div>
 
-              {/* Box 2: High Potential, Moderate Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(99, 102, 241, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: colors.indigoPrimary, textTransform: "uppercase" }}>High Potential (Growth)</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Doreen Wesley</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>Customer Service</div>
-              </div>
-
-              {/* Box 3: High Potential, High Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `2px solid #10b981`, backgroundColor: "rgba(16, 185, 129, 0.08)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 800, color: "#065f46", textTransform: "uppercase" }}>★ Star (Top Talent)</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Philip Aryee</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>Senior Edge Consultant</div>
-              </div>
-
-              {/* Box 4: Moderate Potential, Low Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: colors.surfaceSubtle }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: colors.textMuted, textTransform: "uppercase" }}>Dilemma</span>
-                <div style={{ fontSize: "11px", color: colors.textMuted, marginTop: "0.35rem" }}>0 Direct Reports</div>
-              </div>
-
-              {/* Box 5: Moderate Potential, Moderate Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(37, 99, 235, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: colors.brandBlue, textTransform: "uppercase" }}>Core Contributor</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Julian Vance</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>Advisory Practice</div>
-              </div>
-
-              {/* Box 6: Moderate Potential, High Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(16, 185, 129, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: "#065f46", textTransform: "uppercase" }}>High Performer</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Benedicta Agbesi</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>People & Culture</div>
-              </div>
-
-              {/* Box 7: Low Potential, Low Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(239, 68, 68, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: "#b91c1c", textTransform: "uppercase" }}>Underperformer / PIP Candidate</span>
-                <div style={{ fontSize: "11px", color: colors.textMuted, marginTop: "0.35rem" }}>0 Direct Reports</div>
-              </div>
-
-              {/* Box 8: Low Potential, Moderate Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: colors.surfaceSubtle }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: colors.textMuted, textTransform: "uppercase" }}>Effective Specialist</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Jemima Richards</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>HR Head</div>
-              </div>
-
-              {/* Box 9: Low Potential, High Performance */}
-              <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}`, backgroundColor: "rgba(16, 185, 129, 0.05)" }}>
-                <span style={{ fontSize: "10px", fontWeight: 700, color: "#065f46", textTransform: "uppercase" }}>Trusted Professional</span>
-                <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary, marginTop: "0.35rem" }}>Adjoa Bediako</div>
-                <div style={{ fontSize: "11px", color: colors.textMuted }}>HRIS & Analytics</div>
+              <div>
+                <div style={{ fontSize: "11px", fontWeight: 700, color: colors.textMuted, textTransform: "uppercase", marginBottom: "0.5rem" }}>
+                  Employees in Quadrant ({selectedNineBox.names.length})
+                </div>
+                {selectedNineBox.names.length === 0 ? (
+                  <div style={{ padding: "1rem", borderRadius: radii.md, border: `1px dashed ${colors.border}`, fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                    No employees currently placed in this quadrant.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                    {selectedNineBox.names.map((name) => (
+                      <div
+                        key={name}
+                        style={{
+                          padding: "0.65rem 0.85rem",
+                          borderRadius: radii.md,
+                          border: `1px solid ${colors.border}`,
+                          backgroundColor: colors.surfaceSubtle,
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <span style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textPrimary }}>{name}</span>
+                        <div style={{ display: "flex", gap: "0.4rem" }}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setStatusMessage({ text: `Scheduled talent calibration / coaching check-in for ${name}.` });
+                              setSelectedNineBox(null);
+                            }}
+                          >
+                            Schedule 1-on-1
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => {
+                              setStatusMessage({ text: `Logged succession/talent action (${selectedNineBox.alert}) for ${name}.` });
+                              setSelectedNineBox(null);
+                            }}
+                          >
+                            Apply Action
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
