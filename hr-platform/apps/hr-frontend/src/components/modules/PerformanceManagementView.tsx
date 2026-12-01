@@ -4778,11 +4778,8 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "1.25rem", borderBottom: `1px solid ${colors.borderSubtle}`, paddingBottom: "0.75rem" }}>
                   <div>
                     <h3 style={{ fontSize: typography.sizes.sm, fontWeight: 800, color: colors.textPrimary, margin: 0, textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                      Hierarchical Sign-Off Chain &amp; Digital Seals
+                      Hierarchical Sign-Off Chain
                     </h3>
-                    <p style={{ margin: "0.25rem 0 0 0", fontSize: typography.sizes.xs, color: colors.textMuted }}>
-                      Sequential multi-tier approval hierarchy with stage-locking, immutable self-scores, and tamper-proof verification stamps.
-                    </p>
                   </div>
                 </div>
 
@@ -4828,9 +4825,6 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                               <strong style={{ fontSize: typography.sizes.xs, color: colors.textPrimary }}>{tier.role}</strong>
                               <span style={{ fontSize: "10px", color: colors.indigoAction, fontWeight: 700 }}>Tier {tier.step}</span>
                             </div>
-                            <div style={{ fontSize: "11px", color: colors.textMuted, marginTop: "2px" }}>
-                              {tier.description}
-                            </div>
                           </div>
                           <Badge variant="neutral" size="sm">Mandatory</Badge>
                         </div>
@@ -4852,7 +4846,7 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                       }}
                     >
                       <h4 style={{ margin: 0, fontSize: typography.sizes.xs, fontWeight: 800, color: colors.textPrimary, textTransform: "uppercase" }}>
-                        Digital Integrity &amp; Stage Locking
+                        Stage Controls
                       </h4>
 
                       <label style={{ display: "flex", alignItems: "center", gap: "0.75rem", cursor: "pointer" }}>
@@ -4862,13 +4856,8 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                           onChange={(e) => setSignOffChainConfig({ ...signOffChainConfig, immutableSelfScore: e.target.checked })}
                           style={{ width: "16px", height: "16px", accentColor: colors.indigoPrimary }}
                         />
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
-                            Immutable Self-Scores
-                          </div>
-                          <div style={{ fontSize: "11px", color: colors.textMuted }}>
-                            Supervisors cannot edit employee self-scores; only submit calibrated evaluation.
-                          </div>
+                        <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
+                          Lock Self-Scores After Submission
                         </div>
                       </label>
 
@@ -4879,13 +4868,8 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                           onChange={(e) => setSignOffChainConfig({ ...signOffChainConfig, requireCryptographicDigitalStamp: e.target.checked })}
                           style={{ width: "16px", height: "16px", accentColor: colors.indigoPrimary }}
                         />
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
-                            Cryptographic Digital Stamp &amp; Hash
-                          </div>
-                          <div style={{ fontSize: "11px", color: colors.textMuted }}>
-                            Planned: digital signature seal on approved appraisal dossiers (not built yet).
-                          </div>
+                        <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
+                          Approval Verification Stamp
                         </div>
                       </label>
 
@@ -4896,13 +4880,8 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
                           onChange={(e) => setSignOffChainConfig({ ...signOffChainConfig, autoNudgePendingManagers: e.target.checked })}
                           style={{ width: "16px", height: "16px", accentColor: colors.indigoPrimary }}
                         />
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
-                            Automated Turnaround Nudges
-                          </div>
-                          <div style={{ fontSize: "11px", color: colors.textMuted }}>
-                            Dede AI nudges approvers when an appraisal is pending over SLA threshold.
-                          </div>
+                        <div style={{ fontWeight: 700, fontSize: typography.sizes.xs, color: colors.textPrimary }}>
+                          Automated Turnaround Reminders
                         </div>
                       </label>
                     </div>

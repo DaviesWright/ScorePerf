@@ -1,6 +1,46 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { colors, radii, shadows, typography } from "../../design-system/tokens";
+
+const cardStyle: React.CSSProperties = {
+  backgroundColor: colors.surface,
+  borderRadius: radii.lg,
+  border: `1px solid ${colors.border}`,
+  padding: "1.25rem",
+  boxShadow: shadows.xs,
+};
+
+const inputStyle: React.CSSProperties = {
+  padding: "0.45rem 0.65rem",
+  borderRadius: radii.md,
+  border: `1px solid ${colors.border}`,
+  fontSize: typography.sizes.xs,
+  backgroundColor: colors.surface,
+  color: colors.textPrimary,
+};
+
+const btnPrimary: React.CSSProperties = {
+  padding: "0.45rem 0.85rem",
+  borderRadius: radii.md,
+  border: "none",
+  backgroundColor: colors.indigoPrimary,
+  color: "#fff",
+  fontSize: typography.sizes.xs,
+  fontWeight: 600,
+  cursor: "pointer",
+};
+
+const btnSecondary: React.CSSProperties = {
+  padding: "0.4rem 0.75rem",
+  borderRadius: radii.md,
+  border: `1px solid ${colors.border}`,
+  backgroundColor: colors.surface,
+  color: colors.textPrimary,
+  fontSize: typography.sizes.xs,
+  fontWeight: 600,
+  cursor: "pointer",
+};
 
 export function ContextualOrganogramDrawer({
   open,
@@ -38,148 +78,191 @@ export function ContextualOrganogramDrawer({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]">
-      <div className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 80,
+        display: "flex",
+        justifyContent: "flex-end",
+        backgroundColor: "rgba(15, 23, 42, 0.45)",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: "540px",
+          height: "100%",
+          backgroundColor: colors.surface,
+          display: "flex",
+          flexDirection: "column",
+          boxShadow: shadows.lg,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "1rem 1.25rem",
+            borderBottom: `1px solid ${colors.border}`,
+          }}
+        >
           <div>
-            <h3 className="text-base font-semibold text-slate-900">Contextual Organogram</h3>
-            <p className="text-xs text-slate-500">Effective-dated reporting chain, matrix links & objective coverage</p>
+            <h3 style={{ margin: 0, fontSize: typography.sizes.base, fontWeight: 700, color: colors.indigoPrimary }}>
+              Organogram
+            </h3>
+            <p style={{ margin: "0.2rem 0 0", fontSize: typography.sizes.xs, color: colors.textMuted }}>
+              Reporting chain &amp; objective coverage
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
-          >
+          <button type="button" onClick={onClose} style={btnSecondary}>
             Close
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-5 py-2.5">
-          <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            padding: "0.75rem 1.25rem",
+            backgroundColor: colors.surfaceSubtle,
+            borderBottom: `1px solid ${colors.borderSubtle}`,
+          }}
+        >
+          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: typography.sizes.xs, fontWeight: 600 }}>
             As at:
-            <input
-              type="date"
-              value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
-              className="rounded border border-slate-200 bg-white px-2 py-1 text-xs"
-            />
+            <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} style={inputStyle} />
           </label>
-          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+          <div style={{ display: "flex", gap: "0.35rem" }}>
             <button
               type="button"
               onClick={() => setOverlay("objectives")}
-              className={`rounded px-2 py-1 font-medium ${overlay === "objectives" ? "bg-indigo-600 text-white" : "text-slate-600"}`}
+              style={overlay === "objectives" ? btnPrimary : btnSecondary}
             >
               Objectives
             </button>
             <button
               type="button"
               onClick={() => setOverlay("alignment")}
-              className={`rounded px-2 py-1 font-medium ${overlay === "alignment" ? "bg-indigo-600 text-white" : "text-slate-600"}`}
+              style={overlay === "alignment" ? btnPrimary : btnSecondary}
             >
               Alignment
             </button>
           </div>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
           {loading ? (
-            <div className="py-8 text-center text-xs text-slate-500">Loading organogram subgraph...</div>
+            <div style={{ textAlign: "center", padding: "2rem", fontSize: typography.sizes.xs, color: colors.textMuted }}>
+              Loading organogram...
+            </div>
           ) : !data ? (
-            <div className="py-8 text-center text-xs text-slate-500">No organogram data available.</div>
+            <div style={{ textAlign: "center", padding: "2rem", fontSize: typography.sizes.xs, color: colors.textMuted }}>
+              No organogram data available.
+            </div>
           ) : (
             <>
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">Focus Node</div>
-                    <div className="text-sm font-bold text-slate-900">{data.focus?.name}</div>
-                    <div className="text-xs text-slate-600">{data.focus?.role}</div>
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      data.focus?.objectivePolicyValid
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-amber-100 text-amber-800"
-                    }`}
-                  >
-                    {data.focus?.objectiveCount ?? 0} / 8–10 objectives
-                  </span>
+              <div
+                style={{
+                  padding: "0.9rem 1rem",
+                  borderRadius: radii.md,
+                  border: `1px solid ${colors.indigoAction}`,
+                  backgroundColor: colors.surfaceSubtle,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "11px", fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase" }}>Focus</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>{data.focus?.name}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>{data.focus?.role}</div>
                 </div>
+                <span
+                  style={{
+                    padding: "0.25rem 0.65rem",
+                    borderRadius: radii.full,
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    backgroundColor: data.focus?.objectivePolicyValid ? "#dcfce7" : "#fef3c7",
+                    color: data.focus?.objectivePolicyValid ? "#166534" : "#92400e",
+                  }}
+                >
+                  {data.focus?.objectiveCount ?? 0} / 8–10 objectives
+                </span>
               </div>
 
               <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Reporting Chain (to Root)
+                <h4 style={{ margin: "0 0 0.5rem", fontSize: "12px", fontWeight: 700, color: colors.textSecondary, textTransform: "uppercase" }}>
+                  Reporting Chain
                 </h4>
-                <div className="space-y-1.5">
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   {(data.reportingChain ?? []).map((node: any, idx: number) => (
                     <div
                       key={node.employeeId}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "0.55rem 0.75rem",
+                        borderRadius: radii.md,
+                        border: `1px solid ${colors.borderSubtle}`,
+                        fontSize: typography.sizes.xs,
+                      }}
                     >
                       <div>
-                        <span className="mr-2 text-slate-400">{idx === 0 ? "●" : "↑"}</span>
-                        <span className="font-semibold text-slate-900">{node.name}</span>
-                        <span className="ml-2 text-slate-500">{node.role}</span>
+                        <span style={{ marginRight: "0.4rem", color: colors.textMuted }}>{idx === 0 ? "●" : "↑"}</span>
+                        <strong>{node.name}</strong>{" "}
+                        <span style={{ color: colors.textMuted }}>· {node.role}</span>
                       </div>
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                        {node.relationship}
-                      </span>
+                      <span style={{ fontSize: "11px", color: colors.textSecondary }}>{node.relationship}</span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {(data.matrixLinks ?? []).length > 0 && (
-                <div>
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Matrix & Dotted-Line Relationships
-                  </h4>
-                  <div className="space-y-1.5">
-                    {data.matrixLinks.map((m: any) => (
-                      <div
-                        key={m.edgeId}
-                        className="flex items-center justify-between rounded-lg border border-purple-200 bg-purple-50/40 px-3 py-2 text-xs"
-                      >
-                        <span className="font-medium text-slate-900">{m.managerName}</span>
-                        <span className="rounded bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-800">
-                          {m.type} · {m.scope}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Direct & Downstream Reports ({(data.descendants ?? []).length})
+                <h4 style={{ margin: "0 0 0.5rem", fontSize: "12px", fontWeight: 700, color: colors.textSecondary, textTransform: "uppercase" }}>
+                  Direct &amp; Downstream Reports ({(data.descendants ?? []).length})
                 </h4>
                 {(data.descendants ?? []).length === 0 ? (
-                  <div className="rounded-lg border border-dashed border-slate-200 p-3 text-xs text-slate-500">
-                    No downstream reports under this node as at {asOf}.
+                  <div style={{ padding: "0.75rem", borderRadius: radii.md, border: `1px dashed ${colors.border}`, fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                    No downstream reports as at {asOf}.
                   </div>
                 ) : (
-                  <div className="space-y-1.5">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                     {data.descendants.map((d: any) => (
                       <div
                         key={`${d.employeeId}-${d.relationship}`}
-                        className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                        style={{ marginLeft: `${Math.max(0, (d.level - 1) * 14)}px` }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          padding: "0.55rem 0.75rem",
+                          marginLeft: `${Math.max(0, (d.level - 1) * 14)}px`,
+                          borderRadius: radii.md,
+                          border: `1px solid ${colors.borderSubtle}`,
+                          fontSize: typography.sizes.xs,
+                        }}
                       >
                         <div>
-                          <div className="font-medium text-slate-900">{d.name}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div style={{ fontWeight: 600 }}>{d.name}</div>
+                          <div style={{ fontSize: "11px", color: colors.textMuted }}>
                             {d.role} · {d.relationship}
                           </div>
                         </div>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            d.objectivePolicyValid
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-800"
-                          }`}
+                          style={{
+                            padding: "0.2rem 0.55rem",
+                            borderRadius: radii.full,
+                            fontSize: "11px",
+                            fontWeight: 600,
+                            backgroundColor: d.objectivePolicyValid ? "#dcfce7" : "#fef3c7",
+                            color: d.objectivePolicyValid ? "#166534" : "#92400e",
+                          }}
                         >
                           {d.objectiveCount} / 8–10
                         </span>
@@ -192,8 +275,17 @@ export function ContextualOrganogramDrawer({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <span className="text-[11px] text-slate-500">Snapshot as at {asOf}</span>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "0.75rem 1.25rem",
+            borderTop: `1px solid ${colors.border}`,
+            backgroundColor: colors.surfaceSubtle,
+          }}
+        >
+          <span style={{ fontSize: "12px", color: colors.textMuted }}>As at {asOf}</span>
           {onOpenAdminOrg && (
             <button
               type="button"
@@ -201,9 +293,9 @@ export function ContextualOrganogramDrawer({
                 onClose();
                 onOpenAdminOrg();
               }}
-              className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700"
+              style={btnPrimary}
             >
-              Open Full Organogram
+              Open Organisation Settings
             </button>
           )}
         </div>
@@ -227,30 +319,39 @@ export function ExecutiveOrgOverlayCard({ onOpenDrawer }: { onOpenDrawer: () => 
   if (!data) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div style={cardStyle}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem", marginBottom: "0.85rem" }}>
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Organisation Health Overlay</h3>
-          <p className="text-[11px] text-slate-500">
-            8–10 Objective Coverage & Progress by Org Unit (as at {data.asOf})
+          <h3 style={{ margin: 0, fontSize: typography.sizes.sm, fontWeight: 700, color: colors.indigoPrimary }}>
+            Organisation Health Overlay
+          </h3>
+          <p style={{ margin: "0.15rem 0 0", fontSize: "12px", color: colors.textMuted }}>
+            8–10 objective compliance by unit (as at {data.asOf})
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
-        >
+        <button type="button" onClick={onOpenDrawer} style={btnSecondary}>
           View Org Chart
         </button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: "0.65rem" }}>
         {(data.units ?? []).slice(0, 8).map((u: any) => (
-          <div key={u.unitId} className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 text-xs">
-            <div className="truncate font-semibold text-slate-900">{u.unitName}</div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-slate-600">
+          <div
+            key={u.unitId}
+            style={{
+              padding: "0.65rem 0.75rem",
+              borderRadius: radii.md,
+              border: `1px solid ${colors.borderSubtle}`,
+              backgroundColor: colors.surfaceSubtle,
+              fontSize: typography.sizes.xs,
+            }}
+          >
+            <div style={{ fontWeight: 700, color: colors.textPrimary, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {u.unitName}
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: "0.3rem", fontSize: "12px", color: colors.textSecondary }}>
               <span>{u.headcount} staff</span>
-              <span className={u.coveragePct >= 80 ? "font-semibold text-emerald-700" : "font-semibold text-amber-700"}>
-                {u.coveragePct}% 8–10
+              <span style={{ fontWeight: 700, color: u.coveragePct >= 80 ? "#166534" : "#b45309" }}>
+                {u.coveragePct}%
               </span>
             </div>
           </div>
@@ -267,7 +368,6 @@ export function AdminOrganisationPanel() {
   const [validation, setValidation] = useState<any>(null);
   const [coverage, setCoverage] = useState<any>(null);
   const [delegations, setDelegations] = useState<any[]>([]);
-  const [audit, setAudit] = useState<any>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -283,20 +383,18 @@ export function AdminOrganisationPanel() {
   const loadAll = useCallback(async () => {
     setErr(null);
     const qs = `?asOf=${encodeURIComponent(asOf)}`;
-    const [uRes, eRes, vRes, cRes, dRes, aRes] = await Promise.all([
+    const [uRes, eRes, vRes, cRes, dRes] = await Promise.all([
       fetch(`/api/hr/performance/org/units${qs}`),
       fetch(`/api/hr/performance/org/edges${qs}`),
       fetch(`/api/hr/performance/org/validation${qs}`),
       fetch(`/api/hr/performance/org/coverage${qs}`),
       fetch("/api/hr/performance/org/delegations"),
-      fetch("/api/hr/performance/org/audit"),
     ]);
     if (uRes.ok) setUnits((await uRes.json()).units ?? []);
     if (eRes.ok) setEdges((await eRes.json()).edges ?? []);
     if (vRes.ok) setValidation(await vRes.json());
     if (cRes.ok) setCoverage(await cRes.json());
     if (dRes.ok) setDelegations((await dRes.json()).delegations ?? []);
-    if (aRes.ok) setAudit(await aRes.json());
   }, [asOf]);
 
   useEffect(() => {
@@ -312,7 +410,7 @@ export function AdminOrganisationPanel() {
       setErr(json.error || "HRIS sync failed.");
       return;
     }
-    setMsg(`HRIS Sync completed: ${json.edgesSynced} edges synced, ${json.conflictsDetected} conflicts detected.`);
+    setMsg(`HRIS Sync completed: ${json.edgesSynced} edges synced, ${json.conflictsDetected} conflicts.`);
     await loadAll();
   };
 
@@ -331,7 +429,7 @@ export function AdminOrganisationPanel() {
       return;
     }
     setUnitName("");
-    setMsg("Org unit created (effective-dated & audited).");
+    setMsg("Org unit added.");
     await loadAll();
   };
 
@@ -359,7 +457,7 @@ export function AdminOrganisationPanel() {
     setSubjectEmployeeId("");
     setObjectEmployeeId("");
     setEdgeReason("");
-    setMsg("Org reporting edge created & audited.");
+    setMsg("Reporting edge added.");
     await loadAll();
   };
 
@@ -381,7 +479,7 @@ export function AdminOrganisationPanel() {
       body: JSON.stringify({ effectiveTo: asOf, status: "CLOSED", reason: "Closed via Admin Organisation" }),
     });
     if (res.ok) {
-      setMsg("Reporting edge closed (effective-dated & audited).");
+      setMsg("Reporting edge closed.");
       await loadAll();
     }
   };
@@ -400,158 +498,135 @@ export function AdminOrganisationPanel() {
   };
 
   return (
-    <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div style={{ ...cardStyle, display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
-          <h3 className="text-base font-semibold text-slate-900">Admin — Organisation Graph (v1.3)</h3>
-          <p className="text-xs text-slate-500">
-            Effective-dated org units, multi-manager reporting edges, HRIS sync, coverage & audit history.
+          <h3 style={{ margin: 0, fontSize: typography.sizes.base, fontWeight: 700, color: colors.indigoPrimary }}>
+            Organisation Structure &amp; Reporting Lines
+          </h3>
+          <p style={{ margin: "0.2rem 0 0", fontSize: typography.sizes.xs, color: colors.textMuted }}>
+            Manage org units, reporting lines, HRIS sync, and delegations.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: typography.sizes.xs, fontWeight: 600 }}>
             As at:
-            <input
-              type="date"
-              value={asOf}
-              onChange={(e) => setAsOf(e.target.value)}
-              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs"
-            />
+            <input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} style={inputStyle} />
           </label>
-          <button
-            type="button"
-            onClick={() => void handleHrisSync()}
-            className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
-          >
+          <button type="button" onClick={() => void handleHrisSync()} style={btnPrimary}>
             Sync from HRIS
           </button>
         </div>
       </div>
 
-      {err && <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{err}</div>}
-      {msg && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{msg}</div>}
+      {err && (
+        <div style={{ padding: "0.6rem 0.85rem", borderRadius: radii.md, backgroundColor: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: typography.sizes.xs }}>
+          {err}
+        </div>
+      )}
+      {msg && (
+        <div style={{ padding: "0.6rem 0.85rem", borderRadius: radii.md, backgroundColor: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", fontSize: typography.sizes.xs }}>
+          {msg}
+        </div>
+      )}
 
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="rounded-lg bg-slate-50 p-3 text-xs">
-          <div className="text-slate-500">Active Org Units</div>
-          <div className="text-lg font-bold text-slate-900">{units.length}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "0.75rem" }}>
+        <div style={{ padding: "0.75rem", borderRadius: radii.md, backgroundColor: colors.surfaceSubtle, border: `1px solid ${colors.borderSubtle}` }}>
+          <div style={{ fontSize: "12px", color: colors.textMuted }}>Org Units</div>
+          <div style={{ fontSize: "20px", fontWeight: 800, color: colors.textPrimary }}>{units.length}</div>
         </div>
-        <div className="rounded-lg bg-slate-50 p-3 text-xs">
-          <div className="text-slate-500">Active Edges</div>
-          <div className="text-lg font-bold text-slate-900">{edges.length}</div>
+        <div style={{ padding: "0.75rem", borderRadius: radii.md, backgroundColor: colors.surfaceSubtle, border: `1px solid ${colors.borderSubtle}` }}>
+          <div style={{ fontSize: "12px", color: colors.textMuted }}>Reporting Edges</div>
+          <div style={{ fontSize: "20px", fontWeight: 800, color: colors.textPrimary }}>{edges.length}</div>
         </div>
-        <div className="rounded-lg bg-amber-50 p-3 text-xs">
-          <div className="text-amber-700">Missing Primary Mgr</div>
-          <div className="text-lg font-bold text-amber-900">{validation?.missingPrimaryManagerCount ?? 0}</div>
+        <div style={{ padding: "0.75rem", borderRadius: radii.md, backgroundColor: "#fffbeb", border: "1px solid #fde68a" }}>
+          <div style={{ fontSize: "12px", color: "#92400e" }}>Missing Primary Mgr</div>
+          <div style={{ fontSize: "20px", fontWeight: 800, color: "#78350f" }}>{validation?.missingPrimaryManagerCount ?? 0}</div>
         </div>
-        <div className="rounded-lg bg-indigo-50 p-3 text-xs">
-          <div className="text-indigo-700">Below 8 Objectives</div>
-          <div className="text-lg font-bold text-indigo-900">{coverage?.belowMinCount ?? 0}</div>
+        <div style={{ padding: "0.75rem", borderRadius: radii.md, backgroundColor: "#eef2ff", border: "1px solid #c7d2fe" }}>
+          <div style={{ fontSize: "12px", color: "#3730a3" }}>Below 8 Objectives</div>
+          <div style={{ fontSize: "20px", fontWeight: 800, color: "#312e81" }}>{coverage?.belowMinCount ?? 0}</div>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <form onSubmit={handleCreateUnit} className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <div className="text-xs font-semibold text-slate-800">Add Org Unit (Effective {asOf})</div>
-          <div className="flex gap-2">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "0.85rem" }}>
+        <form onSubmit={handleCreateUnit} style={{ padding: "0.9rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+          <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textPrimary }}>Add Org Unit</div>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
             <input
               type="text"
               placeholder="Unit Name"
               value={unitName}
               onChange={(e) => setUnitName(e.target.value)}
-              className="flex-1 rounded border border-slate-200 px-2.5 py-1.5 text-xs"
+              style={{ ...inputStyle, flex: 1, minWidth: "120px" }}
             />
-            <select
-              value={unitType}
-              onChange={(e) => setUnitType(e.target.value)}
-              className="rounded border border-slate-200 px-2 py-1.5 text-xs"
-            >
+            <select value={unitType} onChange={(e) => setUnitType(e.target.value)} style={inputStyle}>
               <option value="BUSINESS_UNIT">Business Unit</option>
               <option value="DEPARTMENT">Department</option>
               <option value="TEAM">Team</option>
               <option value="COST_CENTER">Cost Center</option>
             </select>
-            <button type="submit" className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white">
-              Add Unit
-            </button>
+            <button type="submit" style={btnPrimary}>Add Unit</button>
           </div>
         </form>
 
-        <form onSubmit={handleCreateEdge} className="space-y-2 rounded-lg border border-slate-200 p-3">
-          <div className="text-xs font-semibold text-slate-800">Add Reporting / Matrix Edge (Acyclic)</div>
-          <div className="grid gap-2 sm:grid-cols-3">
+        <form onSubmit={handleCreateEdge} style={{ padding: "0.9rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+          <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textPrimary }}>Add Reporting / Matrix Edge</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.45rem" }}>
             <input
               type="text"
               placeholder="Employee ID"
               value={subjectEmployeeId}
               onChange={(e) => setSubjectEmployeeId(e.target.value)}
-              className="rounded border border-slate-200 px-2 py-1.5 text-xs"
+              style={inputStyle}
             />
             <input
               type="text"
               placeholder="Manager ID"
               value={objectEmployeeId}
               onChange={(e) => setObjectEmployeeId(e.target.value)}
-              className="rounded border border-slate-200 px-2 py-1.5 text-xs"
+              style={inputStyle}
             />
-            <select
-              value={edgeType}
-              onChange={(e) => setEdgeType(e.target.value)}
-              className="rounded border border-slate-200 px-2 py-1.5 text-xs"
-            >
+            <select value={edgeType} onChange={(e) => setEdgeType(e.target.value)} style={inputStyle}>
               <option value="PRIMARY_MANAGER">Primary Manager</option>
               <option value="MATRIX_MANAGER">Matrix Manager</option>
               <option value="DOTTED_LINE">Dotted Line</option>
             </select>
           </div>
-          <div className="flex gap-2">
-            <select
-              value={edgeScope}
-              onChange={(e) => setEdgeScope(e.target.value)}
-              className="rounded border border-slate-200 px-2 py-1.5 text-xs"
-            >
+          <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+            <select value={edgeScope} onChange={(e) => setEdgeScope(e.target.value)} style={inputStyle}>
               <option value="ALL">Scope: ALL</option>
               <option value="APPRAISAL">Scope: APPRAISAL</option>
               <option value="GOALS">Scope: GOALS</option>
             </select>
             <input
               type="text"
-              placeholder="Reason (audited)"
+              placeholder="Reason"
               value={edgeReason}
               onChange={(e) => setEdgeReason(e.target.value)}
-              className="flex-1 rounded border border-slate-200 px-2 py-1.5 text-xs"
+              style={{ ...inputStyle, flex: 1, minWidth: "120px" }}
             />
-            <button type="submit" className="rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white">
-              Add Edge
-            </button>
+            <button type="submit" style={btnPrimary}>Add Edge</button>
           </div>
         </form>
       </div>
 
       {(validation?.openSyncConflicts ?? []).length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-3">
-          <div className="mb-2 text-xs font-semibold text-amber-900">
+        <div style={{ padding: "0.85rem", borderRadius: radii.md, border: "1px solid #fde68a", backgroundColor: "#fffbeb" }}>
+          <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: "#92400e", marginBottom: "0.5rem" }}>
             HRIS Sync Conflicts ({validation.openSyncConflicts.length})
           </div>
-          <div className="space-y-1.5 text-xs">
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", fontSize: typography.sizes.xs }}>
             {validation.openSyncConflicts.map((c: any) => (
-              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white px-3 py-2">
+              <div key={c.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.surface, padding: "0.5rem 0.75rem", borderRadius: radii.md }}>
                 <span>
-                  Employee #{c.subject_employee_id}: HRIS Manager #{c.hris_manager_id} vs Local #{c.local_manager_id}
+                  Employee #{c.subject_employee_id}: HRIS #{c.hris_manager_id} vs Local #{c.local_manager_id}
                 </span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleResolveConflict(c.id, "RESOLVED_HRIS")}
-                    className="rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white"
-                  >
+                <div style={{ display: "flex", gap: "0.4rem" }}>
+                  <button type="button" onClick={() => void handleResolveConflict(c.id, "RESOLVED_HRIS")} style={btnPrimary}>
                     Use HRIS
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleResolveConflict(c.id, "RESOLVED_LOCAL")}
-                    className="rounded border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700"
-                  >
+                  <button type="button" onClick={() => void handleResolveConflict(c.id, "RESOLVED_LOCAL")} style={btnSecondary}>
                     Keep Local
                   </button>
                 </div>
@@ -562,23 +637,19 @@ export function AdminOrganisationPanel() {
       )}
 
       {edges.length > 0 && (
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="mb-2 text-xs font-semibold text-slate-800">
-            Active Reporting & Matrix Edges ({edges.length})
+        <div style={{ padding: "0.85rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}` }}>
+          <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textPrimary, marginBottom: "0.5rem" }}>
+            Active Reporting &amp; Matrix Edges ({edges.length})
           </div>
-          <div className="max-h-48 space-y-1 overflow-y-auto text-xs">
+          <div style={{ maxHeight: "180px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: typography.sizes.xs }}>
             {edges.slice(0, 25).map((e: any) => (
-              <div key={e.id} className="flex items-center justify-between rounded bg-slate-50 px-3 py-1.5">
+              <div key={e.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.4rem 0.65rem", borderRadius: radii.md, backgroundColor: colors.surfaceSubtle }}>
                 <span>
                   #{e.subject_employee_id} → #{e.object_employee_id} · <strong>{e.type}</strong> ({e.scope}) ·{" "}
-                  <span className="text-slate-500">{e.source}</span>
+                  <span style={{ color: colors.textMuted }}>{e.source}</span>
                 </span>
                 {!String(e.id).startsWith("hris-rl-") && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCloseEdge(e.id)}
-                    className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100"
-                  >
+                  <button type="button" onClick={() => void handleCloseEdge(e.id)} style={btnSecondary}>
                     Close
                   </button>
                 )}
@@ -589,49 +660,28 @@ export function AdminOrganisationPanel() {
       )}
 
       {delegations.length > 0 && (
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="mb-2 text-xs font-semibold text-slate-800">Delegation Governance</div>
-          <div className="space-y-1.5 text-xs">
+        <div style={{ padding: "0.85rem", borderRadius: radii.md, border: `1px solid ${colors.borderSubtle}` }}>
+          <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textPrimary, marginBottom: "0.5rem" }}>
+            Delegations ({delegations.length})
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: typography.sizes.xs }}>
             {delegations.map((d: any) => (
-              <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-slate-50 px-3 py-2">
+              <div key={d.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0.45rem 0.65rem", borderRadius: radii.md, backgroundColor: colors.surfaceSubtle }}>
                 <span>
                   #{d.delegator_id} → #{d.delegate_id} ({d.start_date} to {d.end_date}) · <strong>{d.status}</strong>
                 </span>
-                <div className="flex gap-1.5">
+                <div style={{ display: "flex", gap: "0.4rem" }}>
                   {d.status === "PROPOSED" && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDelegationAction(d.id, "approve")}
-                      className="rounded bg-emerald-600 px-2 py-1 text-[11px] font-medium text-white"
-                    >
+                    <button type="button" onClick={() => void handleDelegationAction(d.id, "approve")} style={btnPrimary}>
                       Approve
                     </button>
                   )}
                   {d.status !== "REVOKED" && (
-                    <button
-                      type="button"
-                      onClick={() => void handleDelegationAction(d.id, "revoke")}
-                      className="rounded border border-red-200 bg-white px-2 py-1 text-[11px] font-medium text-red-700"
-                    >
+                    <button type="button" onClick={() => void handleDelegationAction(d.id, "revoke")} style={btnSecondary}>
                       Revoke
                     </button>
                   )}
                 </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {audit && (audit.edgeHistory?.length > 0 || audit.unitHistory?.length > 0) && (
-        <div className="rounded-lg border border-slate-200 p-3 text-xs">
-          <div className="mb-1.5 font-semibold text-slate-800">
-            Recent Org Audit Events ({(audit.edgeHistory?.length ?? 0) + (audit.unitHistory?.length ?? 0)})
-          </div>
-          <div className="max-h-36 space-y-1 overflow-y-auto text-[11px] text-slate-600">
-            {(audit.edgeHistory ?? []).slice(0, 8).map((ev: any) => (
-              <div key={ev.id}>
-                [{ev.action}] Edge {ev.edge_id} by #{ev.actor_employee_id} — {ev.reason}
               </div>
             ))}
           </div>
