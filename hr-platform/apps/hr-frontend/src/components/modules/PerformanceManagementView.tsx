@@ -19,6 +19,7 @@ import {
   TalentMatrixGrid,
 } from "./PerformanceP3toP6Panels";
 import { PerformanceThreeLensesPanel } from "./PerformanceBuildCorePanels";
+import { OneOnOneActionsPanel } from "./OneOnOneActionsPanel";
 import {
   DemoAppraisalWorkspacePanel,
   ManagerAssessmentQueuePanel,
@@ -4156,6 +4157,8 @@ export const PerformanceManagementView: React.FC<PerformanceManagementViewProps>
               </tbody>
             </table>
           </div>
+
+          <OneOnOneActionsPanel mode="manager" />
         </div>
       )}
 

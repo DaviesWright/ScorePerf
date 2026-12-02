@@ -25,6 +25,7 @@ import {
   type KeyResultInput,
 } from "@hr-platform/shared";
 import { KrHealthDot, OkrDetailDrawer, ScoreExplainerBadge } from "./PerformancePhase1Components";
+import { OneOnOneActionsPanel } from "./OneOnOneActionsPanel";
 
 export interface MyObjective {
   id: number;
@@ -469,9 +470,6 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               Phase: {cyclePhase}
             </Badge>
           </div>
-          <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.35rem 0 0 0" }}>
-            Your dedicated workspace for setting objectives, completing self-assessments with mandatory comments, and tracking review history.
-          </p>
         </div>
 
         {/* Phase Simulation Selector & Actions */}
@@ -834,6 +832,11 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               setStatusMessage(`Saved ${updatedKrs.length} Key Result(s) and updated objective score (${computed.score}%).`);
               setTimeout(() => setStatusMessage(null), 3500);
             }}
+          />
+
+          <OneOnOneActionsPanel
+            mode="employee"
+            realSession={realSession}
           />
         </div>
         );
@@ -1279,9 +1282,6 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               <h3 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
                 My Assigned Review Responsibilities
               </h3>
-              <p style={{ fontSize: "11px", color: colors.textMuted, margin: "0.2rem 0 0 0" }}>
-                Colleagues who have requested or been assigned for your feedback in this appraisal cycle.
-              </p>
             </div>
 
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
@@ -1341,14 +1341,9 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
       {activeTab === "aligned_tasks" && (
         <div style={{ backgroundColor: colors.surface, borderRadius: radii.lg, border: `1px solid ${colors.border}`, padding: "1.25rem", boxShadow: shadows.xs }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
-                Tasks Attached to Active Appraisal Objectives
-              </h2>
-              <p style={{ fontSize: "11px", color: colors.textMuted, margin: "0.2rem 0 0 0" }}>
-                Tactical execution items directly aligned to your scored cycle deliverables.
-              </p>
-            </div>
+            <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
+              Tasks Attached to Active Appraisal Objectives
+            </h2>
             <Button
               variant="primary"
               size="sm"
@@ -1418,9 +1413,6 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
             <h2 style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, margin: 0 }}>
               Past Performance Appraisals &amp; Review Archive
             </h2>
-            <p style={{ fontSize: "11px", color: colors.textMuted, margin: "0.2rem 0 0 0" }}>
-              Historical appraisals, calibrated final scores, and supervisor comments across completed cycles.
-            </p>
           </div>
 
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>

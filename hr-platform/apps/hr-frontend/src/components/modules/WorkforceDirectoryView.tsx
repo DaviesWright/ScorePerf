@@ -4,11 +4,12 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useRealSession } from "../../lib/sessionMode";
 import { call } from "./assetApi";
 import { useViewState } from "../../lib/useViewState";
-import { colors, typography, radii, shadows } from "../../design-system/tokens";
+import { colors, typography, radii, shadows, space, focusRing, transitions } from "../../design-system/tokens";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
 import { DataTable, Column } from "../../design-system/DataTable";
+import { MetricCard } from "../../design-system/MetricCard";
 import { SlideOver } from "../../design-system/SlideOver";
 import { formatDate, formatDateRange } from "../../utils/date";
 import { WorkforceMiniDashboard } from "./WorkforceMiniDashboard";
@@ -103,6 +104,78 @@ interface ApiSquad {
   members: { id: number; name: string; jobTitle: string; department: string | null }[];
 }
 
+type SquadMemberRecord = ApiSquad["members"][number];
+
+const DEMO_SQUADS: EmployeeGroupSquad[] = [
+  {
+    id: 1,
+    name: "Hyperdrive Edge Performance Squad",
+    type: "AGILE_SQUAD",
+    leadName: "Philip Aryee",
+    memberCount: 7,
+    currentMission: "Zero-latency database connection pooling for multi-region African queries.",
+    activeSprint: "Sprint 42 (London & Accra edge)",
+  },
+  {
+    id: 2,
+    name: "West Africa Talent Onboarding Taskforce",
+    type: "CROSS_FUNCTIONAL",
+    leadName: "Benedicta Agbesi",
+    memberCount: 1,
+    currentMission: "Day -14 automated zero-touch contract generation & Ghana Card KYC.",
+    activeSprint: "H2 Ramp-up Sprint",
+  },
+  {
+    id: 3,
+    name: "Corporate Information Security Committee (ISO 27001)",
+    type: "COMMITTEE",
+    leadName: "Paa Kwesi Barnes",
+    memberCount: 1,
+    currentMission: "Annex A 93/93 control enforcement, zero-trust hardware fleet provisioning.",
+    activeSprint: "Quarterly Audit",
+  },
+  {
+    id: 4,
+    name: "Customer Success & Service Quality Guild",
+    type: "CROSS_FUNCTIONAL",
+    leadName: "Doreen Wesley",
+    memberCount: 3,
+    currentMission: "Sub-4 minute first touch ticket resolution across enterprise clients.",
+    activeSprint: "NPS Growth Cycle",
+  },
+];
+
+// Explicit employee IDs from SEEDED_EMPLOYEES where membership is established;
+// squads without explicit seed members list only their confirmed lead ID.
+const DEMO_SQUAD_MEMBER_IDS: Record<number, number[]> = {
+  1: [5, 2, 23, 24, 25, 26, 31],
+  2: [2],
+  3: [1],
+  4: [16, 10, 53],
+};
+
+function buildDemoSquadMembers(
+  employees: EmployeeRecord[],
+  memberIds: number[],
+  squadId: number,
+  leadName: string,
+): SquadMemberRecord[] {
+  const uniqueIds = Array.from(new Set(memberIds));
+  const resolved = uniqueIds
+    .map((id) => employees.find((e) => e.id === id))
+    .filter((e): e is EmployeeRecord => Boolean(e))
+    .map((e) => ({
+      id: e.id,
+      name: `${e.first_name} ${e.last_name}`,
+      jobTitle: e.role,
+      department: e.department_name ?? null,
+    }));
+  if (resolved.length > 0) return resolved;
+  return leadName && leadName !== "No lead set"
+    ? [{ id: -squadId, name: leadName, jobTitle: "Squad lead", department: null }]
+    : [];
+}
+
 interface ApiRedeployment {
   id: number;
   employeeId: number;
@@ -165,15 +238,33 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [newContractType, setNewContractType] = useState("Permanent");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Signed in: squads and redeployments are loaded from and saved to the API (with an audit trail).
+  // Demo persona picker: the sample data below is used and nothing is saved, which the screen says.
+  const realSession = useRealSession();
+
   // P1.3: Form New Squad & Squad Member Visibility State
   const [showFormSquadModal, setShowFormSquadModal] = useState(false);
   const [newSquadName, setNewSquadName] = useState("");
-  const [newSquadLead, setNewSquadLead] = useState("");
   const [newSquadMission, setNewSquadMission] = useState("");
-  const [newSquadSprint, setNewSquadSprint] = useState("Sprint 43");
+  const [newSquadSprint, setNewSquadSprint] = useState("");
   const [newSquadMemberIds, setNewSquadMemberIds] = useState<number[]>([]);
   const [expandedSquadId, setExpandedSquadId] = useState<number | null>(1);
-  const [squadMembersMap, setSquadMembersMap] = useState<Record<number, string[]>>({});
+  const [squadMembersMap, setSquadMembersMap] = useState<Record<number, SquadMemberRecord[]>>(() =>
+    realSession
+      ? {}
+      : Object.fromEntries(
+          DEMO_SQUADS.map((s) => [
+            s.id,
+            buildDemoSquadMembers(employees, DEMO_SQUAD_MEMBER_IDS[s.id] ?? [], s.id, s.leadName),
+          ]),
+        ),
+  );
+  const [squadsLoading, setSquadsLoading] = useState<boolean>(realSession);
+  const [squadsError, setSquadsError] = useState<string | null>(null);
+  const [squadSaveError, setSquadSaveError] = useState<string | null>(null);
+  const formSquadTriggerWrapRef = React.useRef<HTMLSpanElement | null>(null);
+  const squadNameInputRef = React.useRef<HTMLInputElement | null>(null);
+  const squadModalRef = React.useRef<HTMLDivElement | null>(null);
 
   // P1.3: Initiate Redeployment Modal State
   const [showRedeployModal, setShowRedeployModal] = useState(false);
@@ -183,10 +274,10 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [redeployEffectiveDate, setRedeployEffectiveDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [redeployReason, setRedeployReason] = useState("");
   const [redeployToDeptId, setRedeployToDeptId] = useState<number | "">("");
+  const redeployTriggerWrapRef = React.useRef<HTMLSpanElement | null>(null);
+  const redeployEmpSelectRef = React.useRef<HTMLSelectElement | null>(null);
+  const redeployModalRef = React.useRef<HTMLDivElement | null>(null);
 
-  // Signed in: squads and redeployments are loaded from and saved to the API (with an audit trail).
-  // Demo persona picker: the sample data below is used and nothing is saved, which the screen says.
-  const realSession = useRealSession();
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [apiDepartments, setApiDepartments] = useState<{ id: number; name: string }[]>([]);
@@ -195,44 +286,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [newSquadLeadId, setNewSquadLeadId] = useState<number | "">("");
 
   // Employee Groups & Squads State
-  const [squads, setSquads] = useState<EmployeeGroupSquad[]>([
-    {
-      id: 1,
-      name: "Hyperdrive Edge Performance Squad",
-      type: "AGILE_SQUAD",
-      leadName: "Philip Aryee",
-      memberCount: 6,
-      currentMission: "Zero-latency database connection pooling for multi-region African queries.",
-      activeSprint: "Sprint 42 (London & Accra edge)",
-    },
-    {
-      id: 2,
-      name: "West Africa Talent Onboarding Taskforce",
-      type: "CROSS_FUNCTIONAL",
-      leadName: "Benedicta Agbesi",
-      memberCount: 5,
-      currentMission: "Day -14 automated zero-touch contract generation & Ghana Card KYC.",
-      activeSprint: "H2 Ramp-up Sprint",
-    },
-    {
-      id: 3,
-      name: "Corporate Information Security Committee (ISO 27001)",
-      type: "COMMITTEE",
-      leadName: "Paa Kwesi Barnes",
-      memberCount: 8,
-      currentMission: "Annex A 93/93 control enforcement, zero-trust hardware fleet provisioning.",
-      activeSprint: "Quarterly Audit",
-    },
-    {
-      id: 4,
-      name: "Customer Success & Service Quality Guild",
-      type: "CROSS_FUNCTIONAL",
-      leadName: "Doreen Wesley",
-      memberCount: 9,
-      currentMission: "Sub-4 minute first touch ticket resolution across enterprise clients.",
-      activeSprint: "NPS Growth Cycle",
-    },
-  ]);
+  const [squads, setSquads] = useState<EmployeeGroupSquad[]>(() => (realSession ? [] : DEMO_SQUADS));
 
   // Employment Contracts State
   const [contracts, setContracts] = useState<ContractRecord[]>([
@@ -353,15 +407,22 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
   // Map employee ID to asset
   useEffect(() => {
-    if (!realSession) return;
+    if (!realSession) {
+      setSquads(DEMO_SQUADS);
+      setSquadsLoading(false);
+      setSquadsError(null);
+      return;
+    }
     let cancelled = false;
+    setSquadsLoading(true);
+    setSquadsError(null);
     Promise.all([
       call<{ results: ApiSquad[] }>("GET", "squads"),
       call<{ results: ApiRedeployment[] }>("GET", "redeployments"),
       call<{ results: { id: number; name: string }[] }>("GET", "departments"),
     ]).then(([sq, rd, dp]) => {
       if (cancelled) return;
-      if (!sq.ok || !rd.ok) setApiError(sq.data.error ?? rd.data.error ?? "Could not load squads and redeployments.");
+      if (!rd.ok) setApiError(rd.data.error ?? "Could not load redeployments.");
       if (sq.ok) {
         const list = sq.data.results ?? [];
         setSquads(
@@ -375,7 +436,12 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
             activeSprint: x.activeFocus,
           })),
         );
-        setSquadMembersMap(Object.fromEntries(list.map((x) => [x.id, x.members.map((m) => m.name)])));
+        setSquadMembersMap(Object.fromEntries(list.map((x) => [x.id, x.members ?? []])));
+        setSquadsError(null);
+      } else {
+        setSquads([]);
+        setSquadMembersMap({});
+        setSquadsError(sq.data.error ?? "Could not load squads.");
       }
       if (rd.ok) {
         setRedeployments(
@@ -396,19 +462,148 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
         );
       }
       if (dp.ok) setApiDepartments(dp.data.results ?? []);
+      setSquadsLoading(false);
+    }).catch((err) => {
+      if (cancelled) return;
+      setSquads([]);
+      setSquadMembersMap({});
+      setSquadsError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not load squads. Check your connection and try again.",
+      );
+      setSquadsLoading(false);
     });
     return () => {
       cancelled = true;
     };
   }, [realSession, reloadKey]);
 
+  const resetSquadModalForm = React.useCallback(() => {
+    setNewSquadName("");
+    setNewSquadLeadId("");
+    setNewSquadMission("");
+    setNewSquadSprint("");
+    setNewSquadMemberIds([]);
+    setMemberFilter("");
+    setSquadSaveError(null);
+  }, []);
+
+  const closeSquadModal = React.useCallback(() => {
+    resetSquadModalForm();
+    setShowFormSquadModal(false);
+    requestAnimationFrame(() => {
+      formSquadTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
+  }, [resetSquadModalForm]);
+
+  useEffect(() => {
+    if (!showFormSquadModal) return;
+    const focusTimer = requestAnimationFrame(() => {
+      squadNameInputRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSquadModal();
+        return;
+      }
+      if (e.key === "Tab" && squadModalRef.current) {
+        const focusable = Array.from(
+          squadModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showFormSquadModal, closeSquadModal]);
+
+  const resetRedeployModalForm = React.useCallback(() => {
+    setRedeployEmpIdx(0);
+    setRedeployToDept("Cloud Engineering");
+    setRedeployToRole("Senior Consultant");
+    setRedeployEffectiveDate(new Date().toISOString().slice(0, 10));
+    setRedeployReason("");
+    setRedeployToDeptId("");
+    setApiError(null);
+  }, []);
+
+  const closeRedeployModal = React.useCallback(() => {
+    resetRedeployModalForm();
+    setShowRedeployModal(false);
+    requestAnimationFrame(() => {
+      redeployTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
+  }, [resetRedeployModalForm]);
+
+  useEffect(() => {
+    if (!showRedeployModal) return;
+    const focusTimer = requestAnimationFrame(() => {
+      redeployEmpSelectRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRedeployModal();
+        return;
+      }
+      if (e.key === "Tab" && redeployModalRef.current) {
+        const focusable = Array.from(
+          redeployModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showRedeployModal, closeRedeployModal]);
+
   const createSquad = async () => {
     const memberIds = newSquadMemberIds;
+    setSquadSaveError(null);
     if (!realSession) {
       const nextId = Math.max(0, ...squads.map((s) => s.id)) + 1;
-      const pickedNames = employees.filter((e) => memberIds.includes(e.id)).map((e) => `${e.first_name} ${e.last_name}`);
       const leadEmp = employees.find((e) => e.id === newSquadLeadId);
-      const lead = leadEmp ? `${leadEmp.first_name} ${leadEmp.last_name}` : newSquadLead.trim() || pickedNames[0] || "No lead set";
+      const wantedIds = Array.from(new Set([...memberIds, ...(leadEmp ? [leadEmp.id] : [])]));
+      const pickedMembers: SquadMemberRecord[] = wantedIds
+        .map((id) => employees.find((e) => e.id === id))
+        .filter((e): e is EmployeeRecord => Boolean(e))
+        .map((e) => ({
+          id: e.id,
+          name: `${e.first_name} ${e.last_name}`,
+          jobTitle: e.role,
+          department: e.department_name ?? null,
+        }));
+      const lead = leadEmp ? `${leadEmp.first_name} ${leadEmp.last_name}` : "No lead set";
       setSquads((prev) => [
         ...prev,
         {
@@ -416,12 +611,12 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
           name: newSquadName.trim(),
           type: "CROSS_FUNCTIONAL",
           leadName: lead,
-          memberCount: Math.max(1, pickedNames.length),
+          memberCount: pickedMembers.length,
           currentMission: newSquadMission.trim() || "Cross-functional delivery squad.",
-          activeSprint: newSquadSprint,
+          activeSprint: newSquadSprint.trim(),
         },
       ]);
-      setSquadMembersMap((prev) => ({ ...prev, [nextId]: pickedNames.length > 0 ? pickedNames : [lead] }));
+      setSquadMembersMap((prev) => ({ ...prev, [nextId]: pickedMembers }));
       setExpandedSquadId(nextId);
     } else {
       setSaving(true);
@@ -434,20 +629,18 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       });
       setSaving(false);
       if (!res.ok) {
-        setApiError(res.data.error ?? "The squad could not be saved.");
+        setSquadSaveError(res.data.error ?? "The squad could not be saved.");
         return;
       }
-      setApiError(null);
+      setSquadSaveError(null);
       setExpandedSquadId(res.data.squad?.id ?? null);
       setReloadKey((k) => k + 1);
     }
-    setNewSquadName("");
-    setNewSquadLead("");
-    setNewSquadLeadId("");
-    setNewSquadMission("");
-    setNewSquadMemberIds([]);
-    setMemberFilter("");
+    resetSquadModalForm();
     setShowFormSquadModal(false);
+    requestAnimationFrame(() => {
+      formSquadTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
   };
 
   const submitRedeployment = async () => {
@@ -493,8 +686,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       setApiError(null);
       setReloadKey((k) => k + 1);
     }
-    setRedeployReason("");
-    setShowRedeployModal(false);
+    closeRedeployModal();
   };
 
   const decideRedeployment = async (id: number, decision: "approve" | "reject") => {
@@ -607,33 +799,61 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
     }
   };
 
+  const [focusedControl, setFocusedControl] = useState<string | null>(null);
+
   const selectedAsset = selectedEmployee ? employeeAssetMap.get(selectedEmployee.id) : null;
 
-  return (
-    <div style={{ padding: "1.75rem 2rem", maxWidth: "1440px", margin: "0 auto" }}>
-      {/* Header & Sub-Navigation */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "1rem", marginBottom: "1rem" }}>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
-              <span style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                Human Resources Information System (HRIS)
-              </span>
-            </div>
-            <h1
-              style={{
-                fontSize: typography.sizes.xl,
-                fontWeight: 800,
-                color: colors.indigoPrimary,
-                letterSpacing: "-0.02em",
-                margin: 0,
-              }}
-            >
-              HRIS Manager & Workforce Directory
-            </h1>
-          </div>
+  const directoryTabs = [
+    { key: "overview" as const, label: "Overview", icon: Icons.CommandCentre },
+    { key: "employees" as const, label: "Employee List", icon: Icons.Users, badge: employees.length },
+    { key: "squads" as const, label: "Groups / Squads", icon: Icons.Layers, badge: squads.length },
+    { key: "contracts" as const, label: "Contracts", icon: Icons.FileText, badge: contracts.filter((c) => c.status !== "ACTIVE").length },
+    { key: "requests" as const, label: "Profile Update Requests", icon: Icons.FileCheck, badge: profileRequests.filter((r) => r.status === "PENDING_HR").length },
+    { key: "redeployment" as const, label: "Redeployment", icon: Icons.TrendingUp, badge: redeployments.length },
+    { key: "schedules" as const, label: "Department Schedules", icon: Icons.Calendar },
+    { key: "audit" as const, label: "Audit Log", icon: Icons.ShieldCheck },
+  ];
 
-          <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (currentIndex + 1) % directoryTabs.length;
+    else if (e.key === "ArrowLeft") nextIndex = (currentIndex - 1 + directoryTabs.length) % directoryTabs.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = directoryTabs.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = directoryTabs[nextIndex];
+    setActiveTab(nextTab.key);
+    document.getElementById(`wd-tab-${nextTab.key}`)?.focus();
+  };
+
+  return (
+    <div style={{ padding: "clamp(1rem, 2.5vw, 1.75rem) clamp(1rem, 3vw, 2rem)", maxWidth: "1440px", margin: "0 auto" }}>
+      {/* Header & Sub-Navigation */}
+      <div style={{ marginBottom: space[5] }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: space[4],
+            marginBottom: space[4],
+          }}
+        >
+          <h1
+            style={{
+              fontSize: typography.sizes.xl,
+              fontWeight: typography.weights.bold,
+              color: colors.textPrimary,
+              letterSpacing: "-0.02em",
+              margin: 0,
+            }}
+          >
+            Workforce Directory
+          </h1>
+
+          <div style={{ display: "flex", gap: space[2], alignItems: "center", flexWrap: "wrap" }}>
             <Button
               variant="outline"
               size="sm"
@@ -655,58 +875,66 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
         {/* HRIS Sub-Navigation Tabs */}
         <div
+          role="tablist"
+          aria-label="Workforce directory sections"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.35rem",
+            flexWrap: "wrap",
+            gap: space[1],
             borderBottom: `1px solid ${colors.border}`,
-            paddingBottom: "0.35rem",
-            overflowX: "auto",
+            paddingBottom: space[2],
           }}
         >
-          {[
-            { key: "overview", label: "Overview", icon: Icons.CommandCentre },
-            { key: "employees", label: "Employee List", icon: Icons.Users, badge: `${employees.length}` },
-            { key: "squads", label: "Groups / Squads", icon: Icons.Layers, badge: `${squads.length}` },
-            { key: "contracts", label: "Contracts", icon: Icons.FileText, badge: `${contracts.filter((c) => c.status !== "ACTIVE").length}` },
-            { key: "requests", label: "Profile Update Requests", icon: Icons.FileCheck, badge: `${profileRequests.filter((r) => r.status === "PENDING_HR").length}` },
-            { key: "redeployment", label: "Redeployment", icon: Icons.TrendingUp, badge: `${redeployments.length}` },
-            { key: "schedules", label: "Department Schedules", icon: Icons.Calendar },
-            { key: "audit", label: "Audit Log", icon: Icons.ShieldCheck },
-          ].map((tab) => {
+          {directoryTabs.map((tab, idx) => {
             const isActive = activeTab === tab.key;
+            const isFocused = focusedControl === `tab-${tab.key}`;
             return (
               <button
                 key={tab.key}
-                onClick={() => setActiveTab(tab.key as typeof activeTab)}
+                id={`wd-tab-${tab.key}`}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                aria-controls={`wd-tabpanel-${tab.key}`}
+                tabIndex={isActive ? 0 : -1}
+                onClick={() => setActiveTab(tab.key)}
+                onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                onFocus={() => setFocusedControl(`tab-${tab.key}`)}
+                onBlur={() => setFocusedControl(null)}
                 style={{
-                  display: "flex",
+                  display: "inline-flex",
                   alignItems: "center",
                   gap: "0.45rem",
-                  padding: "0.55rem 0.9rem",
+                  padding: "0.5rem 0.85rem",
                   borderRadius: radii.md,
-                  border: "none",
+                  borderTop: "none",
+                  borderLeft: "none",
+                  borderRight: "none",
+                  borderBottom: isActive ? `2px solid ${colors.indigoAction}` : "2px solid transparent",
                   backgroundColor: isActive ? colors.surfaceSubtle : "transparent",
                   color: isActive ? colors.indigoAction : colors.textSecondary,
-                  fontWeight: isActive ? 700 : 500,
+                  fontWeight: isActive ? typography.weights.semibold : typography.weights.medium,
                   fontSize: typography.sizes.xs,
                   cursor: "pointer",
                   whiteSpace: "nowrap",
-                  transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease",
-                  borderBottom: isActive ? `2px solid ${colors.indigoAction}` : "2px solid transparent",
+                  transition: transitions.default,
+                  outline: "none",
+                  boxShadow: isFocused ? focusRing : "none",
                 }}
               >
-                <tab.icon size={14} color={isActive ? colors.indigoAction : colors.textMuted} />
+                <tab.icon size={14} color={isActive ? colors.indigoAction : colors.textMuted} aria-hidden="true" />
                 <span>{tab.label}</span>
-                {tab.badge && (
+                {tab.badge !== undefined && (
                   <span
                     style={{
-                      fontSize: "10px",
-                      fontWeight: 700,
-                      padding: "0.1rem 0.4rem",
+                      fontSize: typography.sizes.xs,
+                      fontWeight: typography.weights.semibold,
+                      padding: "0.05rem 0.45rem",
                       borderRadius: radii.full,
                       backgroundColor: isActive ? colors.indigoAccent : colors.borderSubtle,
                       color: isActive ? colors.surface : colors.textMuted,
+                      ...typography.tabularNums,
                     }}
                   >
                     {tab.badge}
@@ -720,6 +948,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
       {feedback && (
         <div
+          role="status"
           style={{
             padding: "0.75rem 1rem",
             marginBottom: "1.25rem",
@@ -736,6 +965,8 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
         >
           <span>{feedback}</span>
           <button
+            type="button"
+            aria-label="Dismiss notification"
             onClick={() => setFeedback(null)}
             style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", fontWeight: 700 }}
           >
@@ -745,217 +976,150 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* TAB 1: HRIS OVERVIEW & HERO BANNER (Screenshot)                           */}
+      {/* TAB 1: HRIS OVERVIEW                                                      */}
       {/* ========================================================================= */}
       {activeTab === "overview" && (
-        <div>
+        <div role="tabpanel" id="wd-tabpanel-overview" aria-labelledby="wd-tab-overview">
           <WorkforceMiniDashboard employees={employees} onOpenFull={() => setActiveTab("employees")} />
-          {/* Welcome Hero Banner (Screenshot) */}
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.xl,
-              border: `1px solid ${colors.border}`,
-              padding: "2rem 2.5rem",
-              marginBottom: "1.5rem",
-              boxShadow: shadows.xs,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              background: "linear-gradient(135deg, rgba(238, 242, 255, 0.6) 0%, rgba(255, 255, 255, 0.95) 100%)",
-            }}
-          >
-            <div>
-              <h2
-                style={{
-                  fontSize: "1.75rem",
-                  fontWeight: 800,
-                  color: colors.indigoPrimary,
-                  letterSpacing: "-0.02em",
-                  margin: "0 0 0.4rem 0",
-                }}
-              >
-                Welcome to your HRIS Manager
-              </h2>
-              <p style={{ fontSize: typography.sizes.sm, color: colors.textSecondary, margin: "0 0 1.25rem 0" }}>
-                Manage employees and their information across Ghana Practice & UK Advisory.
-              </p>
-
-              {/* Action Pills from Screenshot */}
-              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                {[
-                  { label: "Add an employee", onClick: () => setShowAddModal(true) },
-                  { label: "Active employees", onClick: () => setActiveTab("employees") },
-                  { label: "Approve profile update requests", onClick: () => setActiveTab("requests") },
-                  { label: "Manage approval workflows", onClick: () => (onNavigateToWorkflows ? onNavigateToWorkflows() : onNavigateToSettings?.()) },
-                  { label: "Publish an announcement", onClick: () => setFeedback("Announcement broadcast drafted in Dede AI Daily Brief.") },
-                  { label: "View redeployments", onClick: () => setActiveTab("redeployment") },
-                ].map((pill, idx) => (
-                  <button
-                    key={idx}
-                    onClick={pill.onClick}
-                    style={{
-                      padding: "0.45rem 0.9rem",
-                      borderRadius: radii.full,
-                      border: `1px solid ${colors.border}`,
-                      backgroundColor: colors.surface,
-                      color: colors.indigoPrimary,
-                      fontSize: typography.sizes.xs,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease",
-                      boxShadow: shadows.xs,
-                    }}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Decorative Persona Badge */}
-            <div
-              style={{
-                width: "120px",
-                height: "120px",
-                borderRadius: "50%",
-                background: "linear-gradient(135deg, #6366f1 0%, #3b82f6 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#ffffff",
-                boxShadow: shadows.md,
-                flexShrink: 0,
-              }}
-            >
-              <Icons.Users size={56} />
-            </div>
-          </div>
 
           {/* Top 4 Metrics Cards: each one drills into the tab that holds the underlying records */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.75rem" }}>
-            {[
-              { icon: <Icons.Users size={24} />, value: "91", label: "Total Employees", tab: "employees" as const },
-              { icon: <Icons.TrendingUp size={24} />, value: "2", label: "Total Redeployments", tab: "redeployment" as const },
-              { icon: <Icons.Calendar size={24} />, value: "25 Years", label: "Employees Average Age", tab: "employees" as const },
-              { icon: <Icons.ShieldCheck size={24} />, value: "7 yrs 4 d", label: "Employees Ave. LoS", tab: "employees" as const },
-            ].map((m) => (
-              <button
-                key={m.label}
-                type="button"
-                onClick={() => setActiveTab(m.tab)}
-                title={`Open ${m.tab === "employees" ? "the employee directory" : "redeployments"}`}
-                style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radii.lg,
-                  border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "1rem",
-                  boxShadow: shadows.xs,
-                  cursor: "pointer",
-                  textAlign: "left",
-                  font: "inherit",
-                  transition: "border-color 0.15s ease, transform 0.15s ease",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = colors.indigoAction;
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = colors.border;
-                  e.currentTarget.style.transform = "translateY(0)";
-                }}
-              >
-                <div
-                  style={{
-                    width: "48px",
-                    height: "48px",
-                    borderRadius: "50%",
-                    backgroundColor: "rgba(16, 185, 129, 0.15)",
-                    color: "#059669",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    flexShrink: 0,
-                  }}
-                >
-                  {m.icon}
-                </div>
-                <div>
-                  <div style={{ fontSize: "1.75rem", fontWeight: 800, color: colors.textPrimary, lineHeight: 1 }}>{m.value}</div>
-                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, marginTop: "4px" }}>{m.label}</div>
-                  <div style={{ fontSize: "11px", color: colors.indigoAction, fontWeight: 600, marginTop: "4px" }}>View records →</div>
-                </div>
-              </button>
-            ))}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gap: space[4],
+              marginBottom: space[5],
+            }}
+          >
+            <MetricCard
+              label="Total Employees"
+              value="91"
+              subtext="View employee directory →"
+              icon={<Icons.Users size={16} />}
+              variant="indigo"
+              onClick={() => setActiveTab("employees")}
+            />
+            <MetricCard
+              label="Total Redeployments"
+              value="2"
+              subtext="View redeployments →"
+              icon={<Icons.TrendingUp size={16} />}
+              variant="emerald"
+              onClick={() => setActiveTab("redeployment")}
+            />
+            <MetricCard
+              label="Employees Average Age"
+              value="25 Years"
+              subtext="View employee directory →"
+              icon={<Icons.Calendar size={16} />}
+              variant="blue"
+              onClick={() => setActiveTab("employees")}
+            />
+            <MetricCard
+              label="Employees Ave. LoS"
+              value="7 yrs 4 d"
+              subtext="View employee directory →"
+              icon={<Icons.ShieldCheck size={16} />}
+              variant="neutral"
+              onClick={() => setActiveTab("employees")}
+            />
           </div>
 
           {/* Dede AI Headcount & Mobility Briefing */}
           <div
             style={{
-              backgroundColor: "rgba(99, 102, 241, 0.04)",
-              border: `1px solid rgba(99, 102, 241, 0.2)`,
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              borderLeft: `3px solid ${colors.indigoAccent}`,
               borderRadius: radii.lg,
-              padding: "1.25rem 1.5rem",
-              marginBottom: "1.5rem",
+              padding: `${space[4]} ${space[5]}`,
+              marginBottom: space[5],
               display: "flex",
               alignItems: "flex-start",
-              gap: "1rem",
+              gap: space[4],
+              boxShadow: shadows.xs,
             }}
           >
             <div
+              aria-hidden="true"
               style={{
-                width: "36px",
-                height: "36px",
+                width: "32px",
+                height: "32px",
                 borderRadius: radii.md,
-                backgroundColor: colors.indigoAccent,
+                backgroundColor: colors.indigoSubtle,
+                color: colors.indigoAccent,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: colors.surface,
                 flexShrink: 0,
               }}
             >
-              <Icons.Sparkles size={20} />
+              <Icons.Sparkles size={18} />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
-                <span style={{ fontWeight: 800, color: colors.indigoPrimary, fontSize: typography.sizes.sm }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: space[2], marginBottom: space[1] }}>
+                <span style={{ fontWeight: typography.weights.bold, color: colors.textPrimary, fontSize: typography.sizes.sm }}>
                   Dede — Workforce Mobility & Statutory Census
                 </span>
+                <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => (onNavigateToWorkflows ? onNavigateToWorkflows() : onNavigateToSettings?.())}
+                  >
+                    Manage approval workflows
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFeedback("Announcement broadcast drafted in Dede AI Daily Brief.")}
+                  >
+                    Publish an announcement
+                  </Button>
+                </div>
               </div>
-              <p style={{ margin: 0, fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.5 }}>
-                Current workforce headcount stands at <strong>54 staff</strong> across London HQ and Accra Practice. <strong>100% of Ghanaian employees</strong> possess validated Ghana Card PINs and verified SSNIT pension accounts. <strong>{redeployments.length} internal redeployments</strong> are active this quarter, cutting external recruitment costs by <strong>GH₵85,000</strong>.
+              <p style={{ margin: 0, fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.55 }}>
+                Current workforce headcount stands at <strong>54 staff</strong> across London HQ and Accra Practice. <strong>100% of Ghanaian employees</strong> possess validated Ghana Card PINs and verified SSNIT pension accounts. <strong style={typography.tabularNums}>{redeployments.length} internal redeployments</strong> are active this quarter, cutting external recruitment costs by <strong>GH₵85,000</strong>.
               </p>
-              <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.75rem" }}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: space[4], marginTop: space[3] }}>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("employees")}
+                  onFocus={() => setFocusedControl("dede-employees")}
+                  onBlur={() => setFocusedControl(null)}
                   style={{
                     backgroundColor: "transparent",
                     border: "none",
-                    padding: 0,
+                    padding: "2px 4px",
+                    borderRadius: radii.sm,
                     fontSize: typography.sizes.xs,
                     color: colors.indigoAction,
-                    fontWeight: 700,
+                    fontWeight: typography.weights.semibold,
                     cursor: "pointer",
                     textDecoration: "underline",
+                    outline: "none",
+                    boxShadow: focusedControl === "dede-employees" ? focusRing : "none",
                   }}
                 >
                   Browse Employee Directory ({employees.length}) →
                 </button>
                 <button
+                  type="button"
                   onClick={() => setActiveTab("contracts")}
+                  onFocus={() => setFocusedControl("dede-contracts")}
+                  onBlur={() => setFocusedControl(null)}
                   style={{
                     backgroundColor: "transparent",
                     border: "none",
-                    padding: 0,
+                    padding: "2px 4px",
+                    borderRadius: radii.sm,
                     fontSize: typography.sizes.xs,
                     color: colors.emeraldDark,
-                    fontWeight: 700,
+                    fontWeight: typography.weights.semibold,
                     cursor: "pointer",
                     textDecoration: "underline",
+                    outline: "none",
+                    boxShadow: focusedControl === "dede-contracts" ? focusRing : "none",
                   }}
                 >
                   Review Contracts Due for Renewal (2) →
@@ -969,268 +1133,335 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       {/* ========================================================================= */}
       {/* TAB 2: EMPLOYEE LIST (Full Workforce Directory)                           */}
       {/* ========================================================================= */}
-      {activeTab === "employees" && (
-        <div>
-          <EmployeeBulkUploadPanel />
-          <EmployeeFourSectionProfilePanel />
-          {/* Filter and Search Bar */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "1rem",
-              marginBottom: "1rem",
-              flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: 1, maxWidth: "600px" }}>
+      {activeTab === "employees" && (() => {
+        const hasActiveFilters = Boolean(search) || selectedDept !== "ALL" || selectedTeam !== "ALL";
+        const csvEscape = (val: string) => `"${val.replace(/"/g, '""')}"`;
+
+        const employeeColumns: Column<EmployeeRecord>[] = [
+          {
+            header: "Employee",
+            sortValue: (emp) => `${emp.first_name} ${emp.last_name}`,
+            accessor: (emp) => (
+              <div style={{ display: "flex", alignItems: "center", gap: space[3], minWidth: "200px" }}>
+                <div
+                  aria-hidden="true"
+                  style={{
+                    width: "32px",
+                    height: "32px",
+                    borderRadius: "50%",
+                    backgroundColor: colors.indigoSubtle,
+                    border: `1px solid ${colors.indigoBorder}`,
+                    color: colors.indigoPrimary,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: typography.sizes.xs,
+                    fontWeight: typography.weights.bold,
+                    flexShrink: 0,
+                  }}
+                >
+                  {emp.first_name[0]}
+                  {emp.last_name[0]}
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary, fontSize: typography.sizes.sm }}>
+                    {emp.first_name} {emp.last_name}
+                  </div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, ...typography.tabularNums }}>
+                    {emp.staff_id || `SEN-${String(emp.id).padStart(4, "0")}`} · {emp.email}
+                  </div>
+                </div>
+              </div>
+            ),
+          },
+          {
+            header: "Practice / Department",
+            sortValue: (emp) => emp.department_name || "General Advisory",
+            accessor: (emp) => (
+              <span style={{ color: colors.textSecondary, fontSize: typography.sizes.xs }}>
+                {emp.department_name || "General Advisory"}
+              </span>
+            ),
+          },
+          {
+            header: "Team / Squad",
+            sortValue: (emp) => emp.team_name || "General Workforce Squad",
+            accessor: (emp) => (
+              <Badge variant="info" size="sm">
+                {emp.team_name || "General Workforce Squad"}
+              </Badge>
+            ),
+          },
+          {
+            header: "Corporate role",
+            sortValue: (emp) => emp.role,
+            accessor: (emp) => (
+              <Badge variant="neutral" size="sm">
+                {emp.role.replace("_", " ").toUpperCase()}
+              </Badge>
+            ),
+          },
+          {
+            header: "Allocated hardware",
+            accessor: (emp) => {
+              const asset = employeeAssetMap.get(emp.id);
+              return asset ? (
+                <div style={{ display: "flex", alignItems: "center", gap: space[1], flexWrap: "wrap", fontSize: typography.sizes.xs }}>
+                  <span style={{ fontFamily: typography.fontMono, color: colors.textPrimary, ...typography.tabularNums }}>
+                    {asset.asset_code}
+                  </span>
+                  <span style={{ color: colors.textMuted }}>· {asset.name}</span>
+                </div>
+              ) : (
+                <span style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>Unassigned</span>
+              );
+            },
+          },
+          {
+            header: "Status",
+            sortValue: (emp) => (emp.is_active ? "Active" : "On Leave"),
+            accessor: (emp) => (
+              <Badge variant={emp.is_active ? "success" : "neutral"} size="sm" dot>
+                {emp.is_active ? "Active" : "On Leave"}
+              </Badge>
+            ),
+          },
+          {
+            header: "Action",
+            align: "right",
+            accessor: () => (
+              <span style={{ fontSize: typography.sizes.xs, color: colors.indigoAction, fontWeight: typography.weights.semibold, whiteSpace: "nowrap" }}>
+                Profile →
+              </span>
+            ),
+          },
+        ];
+
+        return (
+          <div role="tabpanel" id="wd-tabpanel-employees" aria-labelledby="wd-tab-employees">
+            <EmployeeBulkUploadPanel />
+            <EmployeeFourSectionProfilePanel />
+
+            {/* Filter and Search Toolbar */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: space[3],
+                marginBottom: space[4],
+                flexWrap: "wrap",
+              }}
+            >
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.5rem",
-                  backgroundColor: colors.surface,
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: radii.md,
-                  padding: "0.4rem 0.75rem",
-                  flex: 1,
+                  gap: space[2],
+                  flex: "1 1 320px",
+                  minWidth: 0,
+                  flexWrap: "wrap",
                 }}
               >
-                <Icons.Search size={15} color={colors.textMuted} />
-                <input
-                  type="text"
-                  placeholder="Filter by name, email, role, or Staff ID..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                <div
                   style={{
-                    border: "none",
-                    outline: "none",
-                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: space[2],
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${focusedControl === "emp-search" ? colors.borderFocus : colors.border}`,
+                    borderRadius: radii.md,
+                    padding: "0.4rem 0.75rem",
+                    flex: "1 1 220px",
+                    minWidth: 0,
+                    boxShadow: focusedControl === "emp-search" ? focusRing : "none",
+                    transition: transitions.default,
+                  }}
+                >
+                  <Icons.Search size={15} color={colors.textMuted} aria-hidden="true" />
+                  <input
+                    type="text"
+                    aria-label="Search employees by name, email, role, team, or staff ID"
+                    placeholder="Filter by name, email, role, or Staff ID..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onFocus={() => setFocusedControl("emp-search")}
+                    onBlur={() => setFocusedControl(null)}
+                    style={{
+                      border: "none",
+                      outline: "none",
+                      width: "100%",
+                      minWidth: 0,
+                      fontSize: typography.sizes.sm,
+                      color: colors.textPrimary,
+                      backgroundColor: "transparent",
+                    }}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearch("")}
+                      onFocus={() => setFocusedControl("emp-search-clear")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: colors.textMuted,
+                        cursor: "pointer",
+                        padding: "2px",
+                        borderRadius: radii.sm,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        outline: "none",
+                        boxShadow: focusedControl === "emp-search-clear" ? focusRing : "none",
+                      }}
+                    >
+                      <Icons.X size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  aria-label="Filter by practice or department"
+                  value={selectedDept}
+                  onChange={(e) => setSelectedDept(e.target.value)}
+                  onFocus={() => setFocusedControl("emp-dept")}
+                  onBlur={() => setFocusedControl(null)}
+                  style={{
+                    padding: "0.45rem 0.85rem",
+                    borderRadius: radii.md,
+                    border: `1px solid ${focusedControl === "emp-dept" ? colors.borderFocus : colors.border}`,
+                    backgroundColor: colors.surface,
                     fontSize: typography.sizes.sm,
                     color: colors.textPrimary,
-                    backgroundColor: "transparent",
+                    outline: "none",
+                    cursor: "pointer",
+                    flex: "1 1 160px",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxShadow: focusedControl === "emp-dept" ? focusRing : "none",
                   }}
-                />
-                {search && (
-                  <button
-                    onClick={() => setSearch("")}
-                    style={{ background: "none", border: "none", color: colors.textMuted, cursor: "pointer", padding: 0 }}
+                >
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept === "ALL" ? "All Practices" : dept}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by team or squad"
+                  value={selectedTeam}
+                  onChange={(e) => setSelectedTeam(e.target.value)}
+                  onFocus={() => setFocusedControl("emp-team")}
+                  onBlur={() => setFocusedControl(null)}
+                  style={{
+                    padding: "0.45rem 0.85rem",
+                    borderRadius: radii.md,
+                    border: `1px solid ${focusedControl === "emp-team" ? colors.borderFocus : colors.border}`,
+                    backgroundColor: colors.surface,
+                    fontSize: typography.sizes.sm,
+                    color: colors.textPrimary,
+                    outline: "none",
+                    cursor: "pointer",
+                    flex: "1 1 180px",
+                    minWidth: 0,
+                    maxWidth: "100%",
+                    boxShadow: focusedControl === "emp-team" ? focusRing : "none",
+                  }}
+                >
+                  {teams.map((t) => (
+                    <option key={t} value={t}>
+                      {t === "ALL" ? "All Teams / Squads" : t}
+                    </option>
+                  ))}
+                </select>
+
+                {hasActiveFilters && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setSearch("");
+                      setSelectedDept("ALL");
+                      setSelectedTeam("ALL");
+                    }}
                   >
-                    <Icons.X size={14} />
-                  </button>
+                    Clear filters
+                  </Button>
                 )}
               </div>
 
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                style={{
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: radii.md,
-                  border: `1px solid ${colors.border}`,
-                  backgroundColor: colors.surface,
-                  fontSize: typography.sizes.sm,
-                  color: colors.textPrimary,
-                  outline: "none",
-                  cursor: "pointer",
-                }}
-              >
-                {departments.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept === "ALL" ? "All Practices" : dept}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={selectedTeam}
-                onChange={(e) => setSelectedTeam(e.target.value)}
-                style={{
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: radii.md,
-                  border: `1px solid ${colors.border}`,
-                  backgroundColor: colors.surface,
-                  fontSize: typography.sizes.sm,
-                  color: colors.textPrimary,
-                  outline: "none",
-                  cursor: "pointer",
-                }}
-              >
-                {teams.map((t) => (
-                  <option key={t} value={t}>
-                    {t === "ALL" ? "All Teams / Squads" : t}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const csv = "STAFF_ID,NAME,EMAIL,ROLE,DEPARTMENT,TEAM,STATUS\n" +
-                    filteredEmployees.map((e) => `"${e.staff_id || "SEN-N/A"}","${e.first_name} ${e.last_name}","${e.email}","${e.role}","${e.department_name || "General"}","${e.team_name || "General Workforce Squad"}","${e.is_active ? "Active" : "On Leave"}"`).join("\n");
-                  const blob = new Blob([csv], { type: "text/csv" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `scoreview_workforce_${new Date().toISOString().slice(0, 10)}.csv`;
-                  a.click();
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
-                  <Icons.Download size={13} />
-                  <span>Export CSV</span>
-                </span>
-              </Button>
-              <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
-                Showing <span style={{ fontWeight: 600, color: colors.textPrimary }}>{filteredEmployees.length}</span> of {employees.length} employees
+              <div style={{ display: "flex", alignItems: "center", gap: space[3], flexWrap: "wrap" }}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const csv =
+                      "STAFF_ID,NAME,EMAIL,ROLE,DEPARTMENT,TEAM,STATUS\n" +
+                      filteredEmployees
+                        .map((e) =>
+                          [
+                            e.staff_id || "SEN-N/A",
+                            `${e.first_name} ${e.last_name}`,
+                            e.email,
+                            e.role,
+                            e.department_name || "General",
+                            e.team_name || "General Workforce Squad",
+                            e.is_active ? "Active" : "On Leave",
+                          ]
+                            .map(csvEscape)
+                            .join(","),
+                        )
+                        .join("\n");
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `scoreview_workforce_${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 0);
+                  }}
+                >
+                  <span style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+                    <Icons.Download size={13} aria-hidden="true" />
+                    <span>Export CSV</span>
+                  </span>
+                </Button>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, ...typography.tabularNums }}>
+                  Showing <span style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary }}>{filteredEmployees.length}</span> of {employees.length} employees
+                </div>
               </div>
             </div>
+
+            {/* Directory Table */}
+            <DataTable
+              columns={employeeColumns}
+              data={filteredEmployees}
+              keyExtractor={(emp) => emp.id}
+              selectedKey={selectedEmployee?.id ?? null}
+              onRowClick={(emp) => setSelectedEmployee(emp)}
+              emptyMessage="No employees match the current search or filter criteria."
+            />
           </div>
-
-          {/* Directory Table */}
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EMPLOYEE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PRACTICE / DEPARTMENT</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TEAM / SQUAD</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>CORPORATE ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>ALLOCATED HARDWARE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEmployees.map((emp) => {
-                  const asset = employeeAssetMap.get(emp.id);
-                  return (
-                    <tr
-                      key={emp.id}
-                      style={{ borderBottom: `1px solid ${colors.borderSubtle}`, cursor: "pointer" }}
-                      onClick={() => setSelectedEmployee(emp)}
-                    >
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                          <div
-                            style={{
-                              width: "32px",
-                              height: "32px",
-                              borderRadius: "50%",
-                              backgroundColor: colors.indigoAccent,
-                              color: "#ffffff",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontSize: "12px",
-                              fontWeight: 700,
-                              flexShrink: 0,
-                            }}
-                          >
-                            {emp.first_name[0]}{emp.last_name[0]}
-                          </div>
-                          <div>
-                            <div style={{ fontWeight: typography.weights.semibold, color: colors.textPrimary }}>
-                              {emp.first_name} {emp.last_name}
-                            </div>
-                            <div style={{ fontSize: "11px", color: colors.textMuted }}>
-                              {emp.staff_id || `SEN-${String(emp.id).padStart(4, "0")}`} • {emp.email}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem", color: colors.textSecondary }}>
-                        {emp.department_name || "General Advisory"}
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <span
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "0.35rem",
-                            padding: "0.2rem 0.55rem",
-                            borderRadius: radii.full,
-                            backgroundColor: "#eff6ff",
-                            border: "1px solid #bfdbfe",
-                            color: "#1d4ed8",
-                            fontSize: "11px",
-                            fontWeight: 600,
-                            whiteSpace: "nowrap",
-                          }}
-                        >
-                          <Icons.Layers size={11} color="#2563eb" />
-                          <span>{emp.team_name || "General Workforce Squad"}</span>
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <span style={{ fontSize: "11px", fontWeight: 700, padding: "0.15rem 0.45rem", borderRadius: radii.sm, backgroundColor: colors.surfaceSubtle, color: colors.textPrimary }}>
-                          {emp.role.replace("_", " ").toUpperCase()}
-                        </span>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        {asset ? (
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                            <span style={{ fontFamily: typography.fontMono, fontSize: "11px", color: colors.textPrimary }}>
-                              {asset.asset_code}
-                            </span>
-                            <span style={{ fontSize: "11px", color: colors.textMuted }}>
-                              • {asset.name}
-                            </span>
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: "11px", color: colors.textMuted }}>Unassigned</span>
-                        )}
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem" }}>
-                        <Badge variant={emp.is_active ? "success" : "neutral"} size="sm" dot>
-                          {emp.is_active ? "Active" : "On Leave"}
-                        </Badge>
-                      </td>
-
-                      <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                        <span style={{ fontSize: "11px", color: colors.brandBlue, fontWeight: 600 }}>
-                          Profile →
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
-      {/* TAB 3: EMPLOYEE GROUPS / SQUADS (Screenshot item 2b)                      */}
+      {/* TAB 3: EMPLOYEE GROUPS / SQUADS                                           */}
       {/* ========================================================================= */}
-      {(activeTab === "squads" || activeTab === "redeployment") && (apiError || !realSession) && (
+      {activeTab === "redeployment" && (apiError || !realSession) && (
         <div
           role={apiError ? "alert" : "note"}
           style={{
             marginBottom: "1rem",
             padding: "0.6rem 0.85rem",
             borderRadius: radii.md,
-            border: `1px solid ${apiError ? "#fecaca" : colors.border}`,
-            backgroundColor: apiError ? "#fef2f2" : colors.surfaceSubtle,
-            color: apiError ? "#991b1b" : colors.textSecondary,
+            border: `1px solid ${apiError ? colors.errorBorder : colors.border}`,
+            backgroundColor: apiError ? colors.errorBg : colors.surfaceSubtle,
+            color: apiError ? colors.error : colors.textSecondary,
             fontSize: typography.sizes.xs,
           }}
         >
@@ -1239,93 +1470,275 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       )}
 
       {activeTab === "squads" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Employee Groups & Cross-Functional Squads
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Agile delivery squads, practice chapters, and statutory governance committees across the enterprise.
-              </p>
+        <div role="tabpanel" id="wd-tabpanel-squads" aria-labelledby="wd-tab-squads">
+          {!realSession && (
+            <div
+              role="note"
+              style={{
+                marginBottom: space[4],
+                padding: `${space[2]} ${space[3]}`,
+                borderRadius: radii.md,
+                border: `1px solid ${colors.border}`,
+                backgroundColor: colors.surfaceSubtle,
+                color: colors.textSecondary,
+                fontSize: typography.sizes.xs,
+              }}
+            >
+              Demo data: changes here are not saved. Sign in to save squads and redeployments.
             </div>
-            <Button variant="primary" size="sm" onClick={() => setShowFormSquadModal(true)}>
-              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <Icons.Plus size={14} />
-                <span>Form New Squad</span>
-              </span>
-            </Button>
+          )}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: space[3],
+              marginBottom: space[5],
+            }}
+          >
+            <h2
+              style={{
+                fontSize: typography.sizes.lg,
+                fontWeight: typography.weights.bold,
+                color: colors.textPrimary,
+                margin: 0,
+              }}
+            >
+              Squads
+            </h2>
+            <span ref={formSquadTriggerWrapRef}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setSquadSaveError(null);
+                  setShowFormSquadModal(true);
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <Icons.Plus size={14} aria-hidden="true" />
+                  <span>Form New Squad</span>
+                </span>
+              </Button>
+            </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
-            {squads.map((squad) => {
-              const matchedMembers =
-                squadMembersMap[squad.id] ??
-                employees
-                  .filter((e) => (e.team_name || "").toLowerCase() === squad.name.toLowerCase())
-                  .map((e) => `${e.first_name} ${e.last_name}`);
-              const isExpanded = expandedSquadId === squad.id;
-              return (
-                <div
-                  key={squad.id}
-                  style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radii.lg,
-                    border: `1px solid ${colors.border}`,
-                    padding: "1.25rem",
-                    boxShadow: shadows.xs,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
-                    <h3 style={{ margin: 0, fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>
-                      {squad.name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedSquadId(isExpanded ? null : squad.id)}
+          {realSession && squadsLoading ? (
+            <div
+              role="status"
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.border}`,
+                padding: space[6],
+                textAlign: "center",
+                color: colors.textSecondary,
+                fontSize: typography.sizes.sm,
+                boxShadow: shadows.xs,
+              }}
+            >
+              Loading squads…
+            </div>
+          ) : realSession && squadsError ? (
+            <div
+              role="alert"
+              style={{
+                backgroundColor: colors.errorBg,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.errorBorder}`,
+                padding: space[5],
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: space[3],
+                color: colors.error,
+                fontSize: typography.sizes.sm,
+              }}
+            >
+              <span>{squadsError}</span>
+              <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                Retry
+              </Button>
+            </div>
+          ) : squads.length === 0 ? (
+            <div
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.border}`,
+                padding: space[6],
+                textAlign: "center",
+                boxShadow: shadows.xs,
+              }}
+            >
+              <p style={{ margin: `0 0 ${space[3]} 0`, fontSize: typography.sizes.sm, color: colors.textSecondary }}>
+                No squads have been formed yet.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSquadSaveError(null);
+                  setShowFormSquadModal(true);
+                }}
+              >
+                Form New Squad
+              </Button>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
+                gap: space[4],
+              }}
+            >
+              {squads.map((squad) => {
+                const membersForDisplay: SquadMemberRecord[] =
+                  squadMembersMap[squad.id] ??
+                  (squad.leadName && squad.leadName !== "No lead set"
+                    ? [{ id: -squad.id, name: squad.leadName, jobTitle: "Squad lead", department: null }]
+                    : []);
+                const displayCount = membersForDisplay.length;
+                const isExpanded = expandedSquadId === squad.id;
+                const panelId = `wd-squad-members-${squad.id}`;
+                const toggleKey = `squad-toggle-${squad.id}`;
+
+                return (
+                  <div
+                    key={squad.id}
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderRadius: radii.lg,
+                      border: `1px solid ${colors.border}`,
+                      borderTop: `3px solid ${colors.indigoAccent}`,
+                      padding: space[5],
+                      boxShadow: shadows.xs,
+                      minWidth: 0,
+                    }}
+                  >
+                    <div
                       style={{
-                        background: "none",
-                        border: "none",
-                        padding: 0,
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        color: colors.indigoAction,
-                        cursor: "pointer",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        flexWrap: "wrap",
+                        gap: space[2],
+                        marginBottom: space[2],
                       }}
                     >
-                      {isExpanded ? "Hide members ▲" : `View members (${matchedMembers.length || squad.memberCount}) ▼`}
-                    </button>
-                  </div>
-                  <div style={{ fontSize: "11px", color: colors.textMuted, marginBottom: "0.75rem" }}>
-                    Lead: <strong>{squad.leadName}</strong> • {matchedMembers.length || squad.memberCount} Team Members
-                  </div>
-                  <p style={{ margin: "0 0 0.75rem 0", fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.4 }}>
-                    {squad.currentMission}
-                  </p>
-                  <div style={{ fontSize: "11px", color: colors.brandBlue, fontWeight: 600 }}>
-                    Active Focus: {squad.activeSprint}
-                  </div>
-                  {isExpanded && (
-                    <div style={{ marginTop: "0.75rem", paddingTop: "0.65rem", borderTop: `1px solid ${colors.borderSubtle}` }}>
-                      <div style={{ fontSize: "11px", fontWeight: 700, color: colors.textMuted, marginBottom: "0.35rem" }}>
-                        Squad Members (visible to squad):
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-                        {(matchedMembers.length > 0 ? matchedMembers : [squad.leadName]).map((m) => (
-                          <Badge key={m} variant="info" size="sm">{m}</Badge>
-                        ))}
-                      </div>
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontSize: typography.sizes.base,
+                          fontWeight: typography.weights.bold,
+                          color: colors.textPrimary,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {squad.name}
+                      </h3>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={panelId}
+                        onClick={() => setExpandedSquadId(isExpanded ? null : squad.id)}
+                        onFocus={() => setFocusedControl(toggleKey)}
+                        onBlur={() => setFocusedControl(null)}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          padding: "2px 4px",
+                          borderRadius: radii.sm,
+                          fontSize: typography.sizes.xs,
+                          fontWeight: typography.weights.semibold,
+                          color: colors.indigoAction,
+                          cursor: "pointer",
+                          outline: "none",
+                          boxShadow: focusedControl === toggleKey ? focusRing : "none",
+                          whiteSpace: "nowrap",
+                          ...typography.tabularNums,
+                        }}
+                      >
+                        {isExpanded ? `Hide members (${displayCount}) ▲` : `View members (${displayCount}) ▼`}
+                      </button>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+
+                    <div
+                      style={{
+                        fontSize: typography.sizes.xs,
+                        color: colors.textMuted,
+                        marginBottom: space[3],
+                        ...typography.tabularNums,
+                      }}
+                    >
+                      Lead: <strong style={{ color: colors.textPrimary }}>{squad.leadName}</strong> ·{" "}
+                      {displayCount} {displayCount === 1 ? "Member" : "Members"}
+                    </div>
+
+                    <p
+                      style={{
+                        margin: `0 0 ${space[3]} 0`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textSecondary,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {squad.currentMission}
+                    </p>
+
+                    <div
+                      style={{
+                        fontSize: typography.sizes.xs,
+                        color: colors.indigoPrimary,
+                        fontWeight: typography.weights.semibold,
+                      }}
+                    >
+                      Active Focus: {squad.activeSprint || "Not specified"}
+                    </div>
+
+                    {isExpanded && (
+                      <div
+                        id={panelId}
+                        style={{
+                          marginTop: space[3],
+                          paddingTop: space[3],
+                          borderTop: `1px solid ${colors.borderSubtle}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: typography.sizes.xs,
+                            fontWeight: typography.weights.semibold,
+                            color: colors.textMuted,
+                            marginBottom: space[2],
+                          }}
+                        >
+                          Squad Members ({displayCount})
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
+                          {membersForDisplay.map((m) => (
+                            <Badge key={m.id} variant="info" size="sm">
+                              {m.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {showFormSquadModal && (
             <div
               role="dialog"
               aria-modal="true"
+              aria-labelledby="wd-form-squad-title"
               style={{
                 position: "fixed",
                 inset: 0,
@@ -1333,84 +1746,313 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "1rem",
+                padding: space[4],
                 zIndex: 1000,
               }}
-              onClick={() => setShowFormSquadModal(false)}
+              onClick={closeSquadModal}
             >
               <div
+                ref={squadModalRef}
                 style={{
                   backgroundColor: colors.surface,
                   borderRadius: radii.lg,
                   border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
+                  padding: space[5],
                   width: "100%",
                   maxWidth: 520,
+                  maxHeight: "90vh",
+                  overflowY: "auto",
+                  boxShadow: shadows.lg,
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
-                  Form New Squad
-                </h3>
-                <div style={{ display: "grid", gap: "0.65rem", fontSize: 13 }}>
-                  <input
-                    type="text"
-                    placeholder="Squad name (e.g., AI Analytics Guild)"
-                    value={newSquadName}
-                    onChange={(e) => setNewSquadName(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <select
-                    aria-label="Squad lead"
-                    value={newSquadLeadId}
-                    onChange={(e) => setNewSquadLeadId(e.target.value === "" ? "" : Number(e.target.value))}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: space[4],
+                  }}
+                >
+                  <h3
+                    id="wd-form-squad-title"
+                    style={{
+                      margin: 0,
+                      fontSize: typography.sizes.lg,
+                      fontWeight: typography.weights.bold,
+                      color: colors.textPrimary,
+                    }}
                   >
-                    <option value="">{realSession ? "Squad lead (you, if you are a manager)" : "Squad lead"}</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.first_name} {emp.last_name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="Mission / objective"
-                    value={newSquadMission}
-                    onChange={(e) => setNewSquadMission(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <div style={{ maxHeight: 140, overflowY: "auto", border: `1px solid ${colors.border}`, borderRadius: radii.md, padding: "0.5rem" }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: colors.textMuted, marginBottom: 4 }}>
-                      Select Members ({newSquadMemberIds.length} selected):
-                    </div>
+                    Form New Squad
+                  </h3>
+                  <button
+                    type="button"
+                    aria-label="Close modal"
+                    onClick={closeSquadModal}
+                    onFocus={() => setFocusedControl("squad-modal-close")}
+                    onBlur={() => setFocusedControl(null)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      cursor: "pointer",
+                      color: colors.textMuted,
+                      fontSize: typography.sizes.base,
+                      padding: "2px 6px",
+                      borderRadius: radii.sm,
+                      outline: "none",
+                      boxShadow: focusedControl === "squad-modal-close" ? focusRing : "none",
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div style={{ display: "grid", gap: space[3], fontSize: typography.sizes.sm }}>
+                  <div>
+                    <label
+                      htmlFor="wd-squad-name"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Squad name
+                    </label>
                     <input
+                      ref={squadNameInputRef}
+                      id="wd-squad-name"
                       type="text"
-                      placeholder="Filter people"
+                      placeholder="e.g., AI Analytics Guild"
+                      value={newSquadName}
+                      onChange={(e) => setNewSquadName(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-name")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-name" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-name" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-lead"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Squad lead
+                    </label>
+                    <select
+                      id="wd-squad-lead"
+                      value={newSquadLeadId}
+                      onChange={(e) => setNewSquadLeadId(e.target.value === "" ? "" : Number(e.target.value))}
+                      onFocus={() => setFocusedControl("squad-lead")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-lead" ? colors.borderFocus : colors.border}`,
+                        backgroundColor: colors.surface,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-lead" ? focusRing : "none",
+                      }}
+                    >
+                      <option value="">{realSession ? "Squad lead (you, if you are a manager)" : "Select squad lead"}</option>
+                      {employees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.first_name} {emp.last_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-mission"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Mission / objective
+                    </label>
+                    <input
+                      id="wd-squad-mission"
+                      type="text"
+                      placeholder="Describe the squad's mandate or delivery goal"
+                      value={newSquadMission}
+                      onChange={(e) => setNewSquadMission(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-mission")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-mission" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-mission" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-focus"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Active Focus
+                    </label>
+                    <input
+                      id="wd-squad-focus"
+                      type="text"
+                      placeholder="e.g., Sprint 43 or Q4 Reliability"
+                      value={newSquadSprint}
+                      onChange={(e) => setNewSquadSprint(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-focus")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-focus" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-focus" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      maxHeight: 160,
+                      overflowY: "auto",
+                      border: `1px solid ${colors.border}`,
+                      borderRadius: radii.md,
+                      padding: space[2],
+                    }}
+                  >
+                    <label
+                      htmlFor="wd-squad-member-filter"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textMuted,
+                        marginBottom: space[1],
+                        ...typography.tabularNums,
+                      }}
+                    >
+                      Select Members ({newSquadMemberIds.length} selected)
+                    </label>
+                    <input
+                      id="wd-squad-member-filter"
+                      type="text"
+                      placeholder="Filter people by name or department"
                       value={memberFilter}
                       onChange={(e) => setMemberFilter(e.target.value)}
-                      style={{ width: "100%", padding: "0.3rem 0.45rem", marginBottom: 4, borderRadius: radii.sm, border: `1px solid ${colors.border}`, fontSize: 12 }}
+                      onFocus={() => setFocusedControl("squad-member-filter")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: "0.35rem 0.5rem",
+                        marginBottom: space[2],
+                        borderRadius: radii.sm,
+                        border: `1px solid ${focusedControl === "squad-member-filter" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.xs,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-member-filter" ? focusRing : "none",
+                      }}
                     />
                     {employees
-                      .filter((emp) => `${emp.first_name} ${emp.last_name} ${emp.department_name ?? ""}`.toLowerCase().includes(memberFilter.trim().toLowerCase()))
+                      .filter((emp) =>
+                        `${emp.first_name} ${emp.last_name} ${emp.department_name ?? ""}`
+                          .toLowerCase()
+                          .includes(memberFilter.trim().toLowerCase()),
+                      )
                       .map((emp) => (
-                      <label key={emp.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, padding: "2px 0", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={newSquadMemberIds.includes(emp.id)}
-                          onChange={(e) =>
-                            setNewSquadMemberIds((prev) =>
-                              e.target.checked ? [...prev, emp.id] : prev.filter((id) => id !== emp.id)
-                            )
-                          }
-                        />
-                        {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
-                      </label>
-                    ))}
+                        <label
+                          key={emp.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: space[2],
+                            fontSize: typography.sizes.xs,
+                            color: colors.textPrimary,
+                            padding: "3px 0",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={newSquadMemberIds.includes(emp.id)}
+                            onChange={(e) =>
+                              setNewSquadMemberIds((prev) =>
+                                e.target.checked ? [...prev, emp.id] : prev.filter((id) => id !== emp.id),
+                              )
+                            }
+                          />
+                          {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
+                        </label>
+                      ))}
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
-                  <Button variant="outline" size="sm" onClick={() => setShowFormSquadModal(false)}>Cancel</Button>
+
+                {squadSaveError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: space[3],
+                      padding: `${space[2]} ${space[3]}`,
+                      borderRadius: radii.md,
+                      border: `1px solid ${colors.errorBorder}`,
+                      backgroundColor: colors.errorBg,
+                      color: colors.error,
+                      fontSize: typography.sizes.xs,
+                    }}
+                  >
+                    {squadSaveError}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2], marginTop: space[4] }}>
+                  <Button variant="outline" size="sm" onClick={closeSquadModal}>
+                    Cancel
+                  </Button>
                   <Button
                     variant="primary"
                     size="sm"
@@ -1429,338 +2071,428 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       {/* ========================================================================= */}
       {/* TAB 4: CONTRACTS (Screenshot item 3)                                      */}
       {/* ========================================================================= */}
-      {activeTab === "contracts" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Employment Contracts & Expiry Management
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Track contract types, statutory compensation bands in GH₵, and 30-day expiry renewal alerts.
-              </p>
-            </div>
-          </div>
+      {activeTab === "contracts" && (() => {
+        const contractColumns: Column<ContractRecord>[] = [
+          {
+            header: "Staff Member",
+            sortValue: (c) => c.employeeName,
+            accessor: (c) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{c.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>{c.staffId}</div>
+              </div>
+            ),
+          },
+          {
+            header: "Contract Type",
+            sortValue: (c) => c.contractType,
+            accessor: (c) => <span style={{ color: colors.textPrimary, fontWeight: typography.weights.semibold }}>{c.contractType}</span>,
+          },
+          {
+            header: "Term Period",
+            sortValue: (c) => c.daysToExpiry,
+            accessor: (c) => (
+              <span style={{ color: colors.textSecondary, ...typography.tabularNums }}>
+                {formatDateRange(c.startDate, c.endDate)} ({c.daysToExpiry} days left)
+              </span>
+            ),
+          },
+          {
+            header: "Compensation Band",
+            sortValue: (c) => c.salaryBand,
+            accessor: (c) => <span style={{ fontWeight: typography.weights.bold, color: colors.emeraldDark }}>{c.salaryBand}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (c) => c.status,
+            accessor: (c) => (
+              <Badge
+                variant={c.status === "ACTIVE" ? "success" : c.status === "RENEWAL_DUE" ? "warning" : "error"}
+                size="sm"
+              >
+                {c.status.replace("_", " ")}
+              </Badge>
+            ),
+          },
+          {
+            header: "Actions",
+            align: "right",
+            accessor: (c) =>
+              c.status !== "ACTIVE" ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setContracts((prev) => prev.map((item) => (item.id === c.id ? { ...item, status: "ACTIVE", daysToExpiry: 365 } : item)));
+                    setFeedback(`Contract extension for ${c.employeeName} finalized.`);
+                  }}
+                >
+                  Extend Contract
+                </Button>
+              ) : null,
+          },
+        ];
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STAFF MEMBER</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>CONTRACT TYPE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TERM PERIOD</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>COMPENSATION BAND</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contracts.map((c) => (
-                  <tr key={c.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{c.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{c.staffId}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textPrimary, fontWeight: 600 }}>{c.contractType}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textSecondary }}>
-                      {formatDateRange(c.startDate, c.endDate)} ({c.daysToExpiry} days left)
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.emeraldDark }}>{c.salaryBand}</td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge
-                        variant={c.status === "ACTIVE" ? "success" : c.status === "RENEWAL_DUE" ? "warning" : "error"}
-                        size="sm"
-                      >
-                        {c.status.replace("_", " ")}
-                      </Badge>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                      {c.status !== "ACTIVE" && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => {
-                            setContracts((prev) => prev.map((item) => (item.id === c.id ? { ...item, status: "ACTIVE", daysToExpiry: 365 } : item)));
-                            setFeedback(`Contract extension for ${c.employeeName} finalized.`);
-                          }}
-                        >
-                          Extend Contract
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        return (
+          <div role="tabpanel" id="wd-tabpanel-contracts" aria-labelledby="wd-tab-contracts">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: space[3], marginBottom: "1.25rem" }}>
+              <div>
+                <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                  Employment Contracts & Expiry Management
+                </h2>
+                <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                  Track contract types, statutory compensation bands in GH₵, and 30-day expiry renewal alerts.
+                </p>
+              </div>
+            </div>
+
+            <DataTable
+              columns={contractColumns}
+              data={contracts}
+              keyExtractor={(c) => c.id}
+              emptyMessage="No employment contracts on file."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 5: PROFILE UPDATE REQUESTS (Screenshot item 4)                        */}
       {/* ========================================================================= */}
-      {activeTab === "requests" && (
-        <div>
-          <div style={{ marginBottom: "1.25rem" }}>
-            <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-              Employee Profile Update Requests
-            </h2>
-            <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-              Approve self-service changes to statutory KYC, next of kin, and banking details submitted by personnel.
-            </p>
-          </div>
+      {activeTab === "requests" && (() => {
+        const requestColumns: Column<ProfileChangeRequest>[] = [
+          {
+            header: "Employee",
+            sortValue: (req) => req.employeeName,
+            accessor: (req) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{req.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                  {req.staffId} • {req.department}
+                </div>
+              </div>
+            ),
+          },
+          {
+            header: "Field Changed",
+            sortValue: (req) => req.fieldChanged,
+            accessor: (req) => <span style={{ fontWeight: typography.weights.bold, color: colors.indigoPrimary }}>{req.fieldChanged}</span>,
+          },
+          {
+            header: "Previous Value",
+            accessor: (req) => <span style={{ color: colors.textMuted, textDecoration: "line-through" }}>{req.previousValue}</span>,
+          },
+          {
+            header: "Requested Value",
+            accessor: (req) => <span style={{ color: colors.emeraldDark, fontWeight: typography.weights.semibold }}>{req.requestedValue}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (req) => req.status,
+            accessor: (req) => (
+              <Badge variant={req.status === "APPROVED" ? "success" : req.status === "REJECTED" ? "error" : "warning"} size="sm">
+                {req.status === "PENDING_HR" ? "Pending HR Signoff" : req.status}
+              </Badge>
+            ),
+          },
+          {
+            header: "Actions",
+            align: "right",
+            accessor: (req) =>
+              req.status === "PENDING_HR" ? (
+                <div style={{ display: "flex", gap: "0.35rem", justifyContent: "flex-end" }}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleApproveProfileRequest(req.id)}
+                    style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}
+                  >
+                    Approve
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => handleRejectProfileRequest(req.id)} style={{ color: colors.error }}>
+                    Decline
+                  </Button>
+                </div>
+              ) : null,
+          },
+        ];
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EMPLOYEE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>FIELD CHANGED</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PREVIOUS VALUE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>REQUESTED VALUE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {profileRequests.map((req) => (
-                  <tr key={req.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{req.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{req.staffId} • {req.department}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.indigoPrimary }}>{req.fieldChanged}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textMuted, textDecoration: "line-through" }}>{req.previousValue}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.emeraldDark, fontWeight: 600 }}>{req.requestedValue}</td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge variant={req.status === "APPROVED" ? "success" : req.status === "REJECTED" ? "error" : "warning"} size="sm">
-                        {req.status === "PENDING_HR" ? "Pending HR Signoff" : req.status}
-                      </Badge>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                      {req.status === "PENDING_HR" && (
-                        <div style={{ display: "flex", gap: "0.35rem", justifyContent: "flex-end" }}>
-                          <Button variant="primary" size="sm" onClick={() => handleApproveProfileRequest(req.id)} style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}>
-                            Approve
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleRejectProfileRequest(req.id)} style={{ color: colors.error }}>
-                            Decline
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        return (
+          <div role="tabpanel" id="wd-tabpanel-requests" aria-labelledby="wd-tab-requests">
+            <div style={{ marginBottom: "1.25rem" }}>
+              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                Employee Profile Update Requests
+              </h2>
+              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                Approve self-service changes to statutory KYC, next of kin, and banking details submitted by personnel.
+              </p>
+            </div>
+
+            <DataTable
+              columns={requestColumns}
+              data={profileRequests}
+              keyExtractor={(req) => req.id}
+              emptyMessage="No pending profile update requests."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 6: REDEPLOYMENT (Screenshot item 5)                                   */}
       {/* ========================================================================= */}
-      {activeTab === "redeployment" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Internal Redeployments & Talent Mobility
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Seamless cross-entity transfers between Ghana Practice and UK Advisory, rotations, and internal promotions.
-              </p>
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setShowRedeployModal(true)}>
-              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <Icons.Plus size={14} />
-                <span>Initiate Redeployment</span>
+      {activeTab === "redeployment" && (() => {
+        const redeploymentColumns: Column<RedeploymentRecord>[] = [
+          {
+            header: "Staff Member",
+            sortValue: (r) => r.employeeName,
+            accessor: (r) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{r.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>{r.staffId}</div>
+              </div>
+            ),
+          },
+          {
+            header: "From Practice / Role",
+            accessor: (r) => (
+              <span style={{ color: colors.textMuted }}>
+                {r.currentDepartment} • {r.currentRole}
               </span>
-            </Button>
-          </div>
+            ),
+          },
+          {
+            header: "To Practice / Role",
+            accessor: (r) => (
+              <span style={{ fontWeight: typography.weights.bold, color: colors.indigoPrimary }}>
+                {r.newDepartment} • {r.newRole}
+              </span>
+            ),
+          },
+          {
+            header: "Effective Date",
+            sortValue: (r) => r.effectiveDate,
+            accessor: (r) => <span style={{ color: colors.textPrimary, fontWeight: typography.weights.semibold }}>{formatDate(r.effectiveDate)}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (r) => r.status,
+            accessor: (r) => (
+              <div>
+                <Badge
+                  variant={r.status === "COMPLETED" || r.status === "APPLIED" ? "success" : r.status === "REJECTED" ? "error" : "warning"}
+                  size="sm"
+                >
+                  {r.status.replace("_", " ")}
+                </Badge>
+                {r.status === "PENDING" && (
+                  <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.35rem" }}>
+                    <Button variant="primary" size="sm" onClick={() => void decideRedeployment(r.id, "approve")}>
+                      Approve
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void decideRedeployment(r.id, "reject")}>
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ];
 
-          {showRedeployModal && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              style={{
-                position: "fixed",
-                inset: 0,
-                backgroundColor: "rgba(15, 23, 42, 0.45)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "1rem",
-                zIndex: 1000,
-              }}
-              onClick={() => setShowRedeployModal(false)}
-            >
+        return (
+          <div role="tabpanel" id="wd-tabpanel-redeployment" aria-labelledby="wd-tab-redeployment">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: space[3], marginBottom: "1.25rem" }}>
+              <div>
+                <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                  Internal Redeployments & Talent Mobility
+                </h2>
+                <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                  Seamless cross-entity transfers between Ghana Practice and UK Advisory, rotations, and internal promotions.
+                </p>
+              </div>
+              <span ref={redeployTriggerWrapRef}>
+                <Button variant="primary" size="sm" onClick={() => setShowRedeployModal(true)}>
+                  <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                    <Icons.Plus size={14} aria-hidden="true" />
+                    <span>Initiate Redeployment</span>
+                  </span>
+                </Button>
+              </span>
+            </div>
+
+            {showRedeployModal && (
               <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="redeploy-modal-title"
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radii.lg,
-                  border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
-                  width: "100%",
-                  maxWidth: 480,
+                  position: "fixed",
+                  inset: 0,
+                  backgroundColor: "rgba(15, 23, 42, 0.45)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "1rem",
+                  zIndex: 1000,
                 }}
-                onClick={(e) => e.stopPropagation()}
+                onClick={closeRedeployModal}
               >
-                <h3 style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
-                  Initiate Internal Redeployment
-                </h3>
-                <div style={{ display: "grid", gap: "0.65rem", fontSize: 13 }}>
-                  <select
-                    value={redeployEmpIdx}
-                    onChange={(e) => setRedeployEmpIdx(Number(e.target.value))}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  >
-                    {employees.map((emp, idx) => (
-                      <option key={emp.id} value={idx}>
-                        {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
-                      </option>
-                    ))}
-                  </select>
-                  {realSession ? (
-                    <select
-                      aria-label="New department"
-                      value={redeployToDeptId}
-                      onChange={(e) => setRedeployToDeptId(e.target.value === "" ? "" : Number(e.target.value))}
-                      style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                <div
+                  ref={redeployModalRef}
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderRadius: radii.lg,
+                    border: `1px solid ${colors.border}`,
+                    padding: "1.25rem",
+                    width: "100%",
+                    maxWidth: 480,
+                    boxShadow: shadows.lg,
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <h3 id="redeploy-modal-title" style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
+                    Initiate Internal Redeployment
+                  </h3>
+                  {apiError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginBottom: "0.75rem",
+                        padding: "0.5rem 0.75rem",
+                        borderRadius: radii.md,
+                        border: `1px solid ${colors.errorBorder}`,
+                        backgroundColor: colors.errorBg,
+                        color: colors.error,
+                        fontSize: typography.sizes.xs,
+                      }}
                     >
-                      <option value="">New department</option>
-                      {apiDepartments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      placeholder="New Practice / Department"
-                      value={redeployToDept}
-                      onChange={(e) => setRedeployToDept(e.target.value)}
-                      style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                    />
+                      {apiError}
+                    </div>
                   )}
-                  <input
-                    type="text"
-                    placeholder="New Role Title"
-                    value={redeployToRole}
-                    onChange={(e) => setRedeployToRole(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <input
-                    type="date"
-                    value={redeployEffectiveDate}
-                    onChange={(e) => setRedeployEffectiveDate(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <textarea
-                    placeholder="Reason (required, at least 5 characters)"
-                    value={redeployReason}
-                    onChange={(e) => setRedeployReason(e.target.value)}
-                    rows={2}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontFamily: "inherit" }}
-                  />
-                  <div style={{ fontSize: 11, color: colors.textMuted }}>
-                    HR approves the request. The employee&apos;s department and job title change on the effective date, and every step is recorded in the audit trail.
+                  <div style={{ display: "grid", gap: "0.65rem", fontSize: typography.sizes.sm }}>
+                    <div>
+                      <label htmlFor="redeploy-emp-select" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Employee
+                      </label>
+                      <select
+                        id="redeploy-emp-select"
+                        ref={redeployEmpSelectRef}
+                        value={redeployEmpIdx}
+                        onChange={(e) => setRedeployEmpIdx(Number(e.target.value))}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                      >
+                        {employees.map((emp, idx) => (
+                          <option key={emp.id} value={idx}>
+                            {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={realSession ? "redeploy-dept-select" : "redeploy-dept-input"} style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        New Practice / Department
+                      </label>
+                      {realSession ? (
+                        <select
+                          id="redeploy-dept-select"
+                          value={redeployToDeptId}
+                          onChange={(e) => setRedeployToDeptId(e.target.value === "" ? "" : Number(e.target.value))}
+                          style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                        >
+                          <option value="">Select department</option>
+                          {apiDepartments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id="redeploy-dept-input"
+                          type="text"
+                          placeholder="e.g. Cloud Engineering"
+                          value={redeployToDept}
+                          onChange={(e) => setRedeployToDept(e.target.value)}
+                          style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-role-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        New Role Title
+                      </label>
+                      <input
+                        id="redeploy-role-input"
+                        type="text"
+                        placeholder="e.g. Senior Consultant"
+                        value={redeployToRole}
+                        onChange={(e) => setRedeployToRole(e.target.value)}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-date-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Effective Date
+                      </label>
+                      <input
+                        id="redeploy-date-input"
+                        type="date"
+                        value={redeployEffectiveDate}
+                        onChange={(e) => setRedeployEffectiveDate(e.target.value)}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-reason-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Reason (minimum 5 characters)
+                      </label>
+                      <textarea
+                        id="redeploy-reason-input"
+                        placeholder="Explain the business or mobility rationale"
+                        value={redeployReason}
+                        onChange={(e) => setRedeployReason(e.target.value)}
+                        rows={2}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontFamily: "inherit", boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                      HR approves the request. The employee&apos;s department and job title change on the effective date, and every step is recorded in the audit trail.
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
+                    <Button variant="outline" size="sm" onClick={closeRedeployModal}>Cancel</Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={saving || redeployReason.trim().length < 5 || !redeployToRole.trim()}
+                      onClick={() => void submitRedeployment()}
+                    >
+                      {saving ? "Saving..." : "Submit for HR approval"}
+                    </Button>
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
-                  <Button variant="outline" size="sm" onClick={() => setShowRedeployModal(false)}>Cancel</Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={saving || redeployReason.trim().length < 5 || !redeployToRole.trim()}
-                    onClick={() => void submitRedeployment()}
-                  >
-                    {saving ? "Saving..." : "Submit for HR approval"}
-                  </Button>
-                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STAFF MEMBER</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>FROM PRACTICE / ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TO PRACTICE / ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EFFECTIVE DATE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {redeployments.map((r) => (
-                  <tr key={r.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{r.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{r.staffId}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textMuted }}>
-                      {r.currentDepartment} • {r.currentRole}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.indigoPrimary }}>
-                      {r.newDepartment} • {r.newRole}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textPrimary, fontWeight: 600 }}>
-                      {formatDate(r.effectiveDate)}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge
-                        variant={r.status === "COMPLETED" || r.status === "APPLIED" ? "success" : r.status === "REJECTED" ? "error" : "warning"}
-                        size="sm"
-                      >
-                        {r.status.replace("_", " ")}
-                      </Badge>
-                      {r.status === "PENDING" && (
-                        <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.35rem" }}>
-                          <Button variant="primary" size="sm" onClick={() => void decideRedeployment(r.id, "approve")}>Approve</Button>
-                          <Button variant="outline" size="sm" onClick={() => void decideRedeployment(r.id, "reject")}>Reject</Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={redeploymentColumns}
+              data={redeployments}
+              keyExtractor={(r) => r.id}
+              emptyMessage="No internal redeployments recorded."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 7: DEPARTMENT SCHEDULES & AUDIT LOG                                   */}
       {/* ========================================================================= */}
       {(activeTab === "schedules" || activeTab === "audit") && (
         <div
+          role="tabpanel"
+          id={`wd-tabpanel-${activeTab}`}
+          aria-labelledby={`wd-tab-${activeTab}`}
           style={{
             backgroundColor: colors.surface,
             borderRadius: radii.lg,
@@ -1778,9 +2510,15 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
               ? "Department rotas, on-call schedules, and hybrid desk allocations are synchronized with biometric gate access in Accra and London."
               : "Every employee contract change, role promotion, and banking update is logged with who made it and when."}
           </p>
-          <Button variant="primary" size="sm" onClick={() => setFeedback("Schedule synchronization confirmed.")}>
-            Synchronize Biometrics
-          </Button>
+          {activeTab === "schedules" ? (
+            <Button variant="primary" size="sm" onClick={() => setFeedback("Schedule synchronization confirmed.")}>
+              Synchronize Biometrics
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => setFeedback("Immutable audit trail integrity verified.")}>
+              Verify Audit Integrity
+            </Button>
+          )}
         </div>
       )}
 

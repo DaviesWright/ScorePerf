@@ -6,6 +6,7 @@ import { SEEDED_LEAVE_REQUESTS } from "../../data/enterpriseSeedData";
 import { LeaveAnalyticsPanel } from "../analytics/AnalyticsPrimitives";
 import { colors, typography, radii, shadows } from "../../design-system/tokens";
 import { MetricCard } from "../../design-system/MetricCard";
+import { DataTable, Column } from "../../design-system/DataTable";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
@@ -123,6 +124,15 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
   const [selectedOnLeaveEmp, setSelectedOnLeaveEmp] = useState<OnLeaveDetail | null>(null);
   const [showSentimentInfo, setShowSentimentInfo] = useState(false);
   const [showFullBrief, setShowFullBrief] = useState(false);
+
+  useEffect(() => {
+    if (!showOnLeaveModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowOnLeaveModal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showOnLeaveModal]);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,32 +253,53 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
   };
 
   return (
-    <div style={{ padding: "1.75rem 2rem", maxWidth: "1400px", margin: "0 auto" }}>
+    <div className="cc-root" style={{ padding: "1.75rem 2rem", maxWidth: "1400px", margin: "0 auto" }}>
+      <style>{`
+        .cc-root button:focus-visible {
+          outline: 2px solid ${colors.borderFocus};
+          outline-offset: 2px;
+        }
+        .cc-split-main {
+          display: grid;
+          grid-template-columns: 1.4fr 1fr;
+          gap: 1.75rem;
+        }
+        .cc-split-analytics {
+          display: grid;
+          grid-template-columns: 1.3fr 1fr;
+          gap: 1.75rem;
+        }
+        @media (max-width: 1023px) {
+          .cc-split-main,
+          .cc-split-analytics {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 639px) {
+          .cc-root {
+            padding: 1rem !important;
+          }
+        }
+      `}</style>
       {/* Title & Context */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "1rem" }}>
-        <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            <Icons.CommandCentre size={22} color={colors.indigoAction} />
-            <h1
-              style={{
-                fontSize: typography.sizes.xl,
-                fontWeight: typography.weights.bold,
-                color: colors.textPrimary,
-                letterSpacing: "-0.02em",
-                margin: 0,
-              }}
-            >
-              ScoReview Console
-            </h1>
-            <Badge variant="info" size="sm">Live Enterprise Intelligence</Badge>
-          </div>
-          <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-            Unified single pane of glass aggregating real-time workforce telemetry, performance cycles, and absence heatmaps.
-          </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.75rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+          <Icons.CommandCentre size={22} color={colors.indigoAction} />
+          <h1
+            style={{
+              fontSize: typography.sizes.xl,
+              fontWeight: typography.weights.bold,
+              color: colors.textPrimary,
+              letterSpacing: "-0.02em",
+              margin: 0,
+            }}
+          >
+            ScoReview Console
+          </h1>
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <div style={{ display: "flex", backgroundColor: colors.surfaceSubtle, padding: "2px", borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
+        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem", backgroundColor: colors.surfaceSubtle, padding: "2px", borderRadius: radii.md, border: `1px solid ${colors.border}` }}>
             <Button
               variant={centerTab === "command" ? "primary" : "outline"}
               size="sm"
@@ -276,7 +307,7 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
             >
               <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
                 <Icons.CommandCentre size={14} />
-                <span>Operational Pulse (Inbox &amp; Actions)</span>
+                <span>Operational Pulse</span>
               </span>
             </Button>
             <Button
@@ -286,7 +317,7 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
             >
               <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
                 <Icons.Activity size={14} />
-                <span>Analytics &amp; Heatmaps (Charts &amp; Trends)</span>
+                <span>Analytics &amp; Heatmaps</span>
               </span>
             </Button>
           </div>
@@ -303,28 +334,30 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
       {/* Module 1: The "Daily Brief" Contextual Intelligence Feed */}
       <div
         style={{
-          border: `1px solid rgba(99, 102, 241, 0.3)`,
+          border: `1px solid ${colors.indigoBorder}`,
           borderTop: `3px solid ${colors.indigoAction}`,
           borderRadius: radii.md,
-          padding: "1.25rem 1.5rem",
+          padding: "1.15rem 1.25rem",
           marginBottom: "1.5rem",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center",
-          gap: "1.5rem",
-          background: "linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(255, 255, 255, 0.95) 100%)",
-          boxShadow: "0 2px 8px rgba(79, 70, 229, 0.06)",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: "1rem 1.25rem",
+          backgroundColor: colors.surface,
+          boxShadow: shadows.sm,
         }}
       >
-        <div style={{ flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.45rem" }}>
-            <span style={{ fontSize: "11px", fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase", letterSpacing: "0.06em", display: "flex", alignItems: "center", gap: "0.35rem" }}>
+        <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.45rem" }}>
+            <span style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.indigoAction, textTransform: "uppercase", letterSpacing: "0.05em", display: "flex", alignItems: "center", gap: "0.35rem" }}>
               <Icons.Sparkles size={14} color={colors.indigoAction} />
               <span>Dede — AI Daily Brief • {currentUserName ? `Welcome, ${currentUserName.split(" ")[0]} • ` : ""}{formatDate(new Date())}</span>
             </span>
             <button
               type="button"
               onClick={() => setShowSentimentInfo((prev) => !prev)}
+              aria-expanded={showSentimentInfo}
               title="Definition: Net Positive Vibe Index (+5% MoM). Source: 10s Voice & Emoji Vibe Checks. Window: Last 7 days vs prior 30-day rolling baseline (94% positive)."
               style={{
                 background: "none",
@@ -443,39 +476,39 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
         {/* Vibe Check (Upgraded with Voice Note option) */}
         <div
           style={{
-            width: "320px",
-            padding: "0.9rem 1.1rem",
-            background: "linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, rgba(255, 255, 255, 0.95) 100%)",
-            border: `1px solid rgba(249, 115, 22, 0.28)`,
-            borderTop: `3px solid #f97316`,
+            flex: "1 1 260px",
+            width: "100%",
+            maxWidth: "340px",
+            minWidth: 0,
+            padding: "0.9rem 1rem",
+            backgroundColor: colors.surfaceSubtle,
+            border: `1px solid ${colors.peachBorder}`,
+            borderTop: `3px solid ${colors.peachAction}`,
             borderRadius: radii.md,
-            flexShrink: 0,
-            boxShadow: "0 2px 6px rgba(249, 115, 22, 0.05)",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
-            <span style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: colors.peachDark }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.35rem", marginBottom: "0.45rem" }}>
+            <span style={{ fontSize: typography.sizes.xs, fontWeight: 700, textTransform: "uppercase", color: colors.peachDark }}>
               Team Vibe Check
             </span>
-            <span style={{ fontSize: "10px", color: colors.peachDark, fontWeight: 600, backgroundColor: colors.peachSubtle, padding: "0.1rem 0.4rem", borderRadius: radii.full }}>
+            <span style={{ fontSize: "11px", color: colors.peachDark, fontWeight: 600, backgroundColor: colors.peachSubtle, padding: "0.1rem 0.45rem", borderRadius: radii.full }}>
               Anonymous Pulse · Coming soon
             </span>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-between", gap: "0.35rem", marginBottom: "0.5rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(64px, 1fr))", gap: "0.35rem", marginBottom: "0.5rem" }}>
             {["🚀 Thriving", "😊 Focused", "😐 Neutral", "😓 Stressed"].map((vibe) => (
               <button
                 key={vibe}
                 {...comingSoonProps}
                 style={{
-                  flex: 1,
-                  padding: "0.25rem 0.2rem",
-                  fontSize: "10px",
+                  padding: "0.3rem 0.25rem",
+                  fontSize: "11px",
                   borderRadius: radii.sm,
-                  border: `1px solid rgba(249, 115, 22, 0.2)`,
-                  backgroundColor: "#ffffff",
+                  border: `1px solid ${colors.peachBorder}`,
+                  backgroundColor: colors.surface,
                   cursor: "not-allowed",
-                  opacity: 0.6,
+                  opacity: 0.7,
                   textAlign: "center",
                   fontWeight: 500,
                 }}
@@ -491,28 +524,30 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
               width: "100%",
               padding: "0.4rem 0.5rem",
               borderRadius: radii.sm,
-              border: `1px solid rgba(249, 115, 22, 0.3)`,
-              backgroundColor: "#ffffff",
-              fontSize: "11px",
+              border: `1px solid ${colors.peachBorder}`,
+              backgroundColor: colors.surface,
+              fontSize: typography.sizes.xs,
               color: colors.peachDark,
               cursor: "not-allowed",
-              opacity: 0.6,
+              opacity: 0.7,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "0.4rem",
+              flexWrap: "wrap",
+              gap: "0.35rem",
               fontWeight: 600,
+              textAlign: "center",
             }}
           >
-            <Icons.Mic size={13} color="#ea580c" />
-            <span>Record 10s Voice Note (Transcribed by Dede)</span>
+            <Icons.Mic size={13} color={colors.peachAccent} />
+            <span>Record 10s Voice Note</span>
             <ComingSoonTag />
           </button>
         </div>
       </div>
 
       {/* Primary KPI Grid (6 Operational Pillars with Icons) */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem", marginBottom: "1.75rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "1rem", marginBottom: "1.75rem" }}>
         <MetricCard
           label="Active Workforce"
           value={stats.totalEmployees}
@@ -581,9 +616,9 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
 
       {/* Main Operational Split or Live Dashboard */}
       {centerTab === "command" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "1.75rem" }}>
+        <div className="cc-split-main">
           {/* Left Column: Practice Distribution as Graph / Pie Chart */}
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div
               style={{
                 backgroundColor: colors.surface,
@@ -604,25 +639,20 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
                   gap: "0.5rem",
                 }}
               >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <h2
-                      style={{
-                        fontSize: typography.sizes.base,
-                        fontWeight: typography.weights.semibold,
-                        color: colors.textPrimary,
-                        margin: 0,
-                      }}
-                    >
-                      Practice & Department Distribution
-                    </h2>
-                    <Badge variant="info" size="sm">
-                      {departmentStats.length} Practices
-                    </Badge>
-                  </div>
-                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, marginTop: "0.2rem" }}>
-                    Workforce breakdown across organizational practices
-                  </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <h2
+                    style={{
+                      fontSize: typography.sizes.base,
+                      fontWeight: typography.weights.semibold,
+                      color: colors.textPrimary,
+                      margin: 0,
+                    }}
+                  >
+                    Practice &amp; Department Distribution
+                  </h2>
+                  <Badge variant="info" size="sm">
+                    {departmentStats.length} Practices
+                  </Badge>
                 </div>
 
                 {/* View Toggle */}
@@ -903,10 +933,15 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
                 /* Bar Graph Mode: Clean ranked visual bars */
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", padding: "0.5rem 0" }}>
                   {slices.map((slice) => (
-                    <div
+                    <button
                       key={slice.name}
+                      type="button"
                       onClick={navTo("workforce_directory", { "WorkforceDirectoryView:activeTab": "employees", "WorkforceDirectoryView:search": "", "WorkforceDirectoryView:selectedTeam": "ALL", "WorkforceDirectoryView:selectedDept": slice.name === "General Consulting" ? "ALL" : slice.name })}
                       style={{
+                        width: "100%",
+                        textAlign: "left",
+                        background: "transparent",
+                        border: "none",
                         cursor: "pointer",
                         padding: "0.4rem 0.5rem",
                         borderRadius: radii.sm,
@@ -949,7 +984,7 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
                           }}
                         />
                       </div>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -1067,9 +1102,9 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
           <LeaveAnalyticsPanel />
 
           {/* Analytics & Heatmaps 2-Column Split */}
-          <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "1.75rem" }}>
+          <div className="cc-split-analytics">
             {/* Left Column: Leave Trend & Objective Heatmap */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem", minWidth: 0 }}>
               {/* 12-Month Leave Trend Bar Chart */}
               <div
                 style={{
@@ -1415,16 +1450,13 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: "0.75rem",
               }}
             >
-              <div>
-                <h2 style={{ margin: 0, fontSize: typography.sizes.lg, fontWeight: 700, color: colors.indigoPrimary }}>
-                  Employees Currently On Leave ({onLeaveList.length})
-                </h2>
-                <p style={{ margin: "0.2rem 0 0", fontSize: typography.sizes.xs, color: colors.textMuted }}>
-                  Select any employee row to inspect leave start date, end date, duration, and relief coverage.
-                </p>
-              </div>
+              <h2 id="on-leave-modal-title" style={{ margin: 0, fontSize: typography.sizes.lg, fontWeight: 700, color: colors.indigoPrimary }}>
+                Employees Currently On Leave ({onLeaveList.length})
+              </h2>
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <Button variant="outline" size="sm" onClick={() => { setShowOnLeaveModal(false); onNavigate("time_and_leave"); }}>
                   Open Leave Console
@@ -1439,7 +1471,7 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
               <div
                 style={{
                   padding: "0.85rem 1.25rem",
-                  backgroundColor: "#f8fafc",
+                  backgroundColor: colors.surfaceSubtle,
                   borderBottom: `1px solid ${colors.border}`,
                   display: "grid",
                   gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
@@ -1447,26 +1479,26 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>Employee</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: colors.textPrimary }}>{selectedOnLeaveEmp.employeeName}</div>
-                  <div style={{ fontSize: 11, color: colors.textSecondary }}>{selectedOnLeaveEmp.department}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, fontWeight: 600 }}>Employee</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>{selectedOnLeaveEmp.employeeName}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textSecondary }}>{selectedOnLeaveEmp.department}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>Leave Type</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: colors.indigoAction }}>{selectedOnLeaveEmp.leaveType}</div>
-                  <div style={{ fontSize: 11, color: colors.textSecondary }}>{selectedOnLeaveEmp.days} day(s)</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, fontWeight: 600 }}>Leave Type</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.indigoAction }}>{selectedOnLeaveEmp.leaveType}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, ...typography.tabularNums }}>{selectedOnLeaveEmp.days} day(s)</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>Start Date</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: colors.textPrimary }}>{formatDate(selectedOnLeaveEmp.startDate)}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, fontWeight: 600 }}>Start Date</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, ...typography.tabularNums }}>{formatDate(selectedOnLeaveEmp.startDate)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>End Date</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: colors.textPrimary }}>{formatDate(selectedOnLeaveEmp.endDate)}</div>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, fontWeight: 600 }}>End Date</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary, ...typography.tabularNums }}>{formatDate(selectedOnLeaveEmp.endDate)}</div>
                 </div>
                 <div>
-                  <div style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>Relief Manager</div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: selectedOnLeaveEmp.reliefManager === "Unassigned" ? "#b45309" : colors.textPrimary }}>
+                  <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted, fontWeight: 600 }}>Relief Manager</div>
+                  <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: selectedOnLeaveEmp.reliefManager === "Unassigned" ? colors.frameworkMbo : colors.textPrimary }}>
                     {selectedOnLeaveEmp.reliefManager}
                   </div>
                 </div>
@@ -1474,49 +1506,30 @@ export const CommandCentreView: React.FC<CommandCentreViewProps> = ({
             )}
 
             <div style={{ overflowY: "auto", padding: "0.75rem 1.25rem" }}>
-              {onLeaveList.length === 0 ? (
-                <p style={{ fontSize: typography.sizes.sm, color: colors.textMuted }}>No employees currently on leave.</p>
-              ) : (
-                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ textAlign: "left", borderBottom: `1px solid ${colors.border}`, color: colors.textMuted, fontSize: 11 }}>
-                      <th style={{ padding: "0.5rem" }}>Employee</th>
-                      <th style={{ padding: "0.5rem" }}>Department</th>
-                      <th style={{ padding: "0.5rem" }}>Leave Type</th>
-                      <th style={{ padding: "0.5rem" }}>Start Date</th>
-                      <th style={{ padding: "0.5rem" }}>End Date</th>
-                      <th style={{ padding: "0.5rem" }}>Days</th>
-                      <th style={{ padding: "0.5rem" }}>Relief Manager</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {onLeaveList.map((emp) => {
-                      const isSelected = selectedOnLeaveEmp?.id === emp.id;
-                      return (
-                        <tr
-                          key={emp.id}
-                          onClick={() => setSelectedOnLeaveEmp(emp)}
-                          style={{
-                            cursor: "pointer",
-                            borderBottom: `1px solid ${colors.border}`,
-                            backgroundColor: isSelected ? "#eef2ff" : "transparent",
-                          }}
-                        >
-                          <td style={{ padding: "0.55rem 0.5rem", fontWeight: 600 }}>{emp.employeeName}</td>
-                          <td style={{ padding: "0.55rem 0.5rem" }}>{emp.department}</td>
-                          <td style={{ padding: "0.55rem 0.5rem" }}>{emp.leaveType}</td>
-                          <td style={{ padding: "0.55rem 0.5rem" }}>{formatDate(emp.startDate)}</td>
-                          <td style={{ padding: "0.55rem 0.5rem" }}>{formatDate(emp.endDate)}</td>
-                          <td style={{ padding: "0.55rem 0.5rem" }}>{emp.days}</td>
-                          <td style={{ padding: "0.55rem 0.5rem", color: emp.reliefManager === "Unassigned" ? "#b45309" : colors.textPrimary }}>
-                            {emp.reliefManager}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+              <DataTable<OnLeaveDetail>
+                columns={[
+                  { header: "Employee", accessor: (emp) => <span style={{ fontWeight: 600 }}>{emp.employeeName}</span> },
+                  { header: "Department", accessor: "department" },
+                  { header: "Leave Type", accessor: "leaveType" },
+                  { header: "Start Date", accessor: (emp) => <span style={typography.tabularNums}>{formatDate(emp.startDate)}</span> },
+                  { header: "End Date", accessor: (emp) => <span style={typography.tabularNums}>{formatDate(emp.endDate)}</span> },
+                  { header: "Days", align: "right", accessor: (emp) => <span style={typography.tabularNums}>{emp.days}</span> },
+                  {
+                    header: "Relief Manager",
+                    accessor: (emp) => (
+                      <span style={{ color: emp.reliefManager === "Unassigned" ? colors.frameworkMbo : colors.textPrimary }}>
+                        {emp.reliefManager}
+                      </span>
+                    ),
+                  },
+                ] satisfies Column<OnLeaveDetail>[]}
+                data={onLeaveList}
+                keyExtractor={(emp) => emp.id}
+                density="compact"
+                selectedKey={selectedOnLeaveEmp?.id}
+                onRowClick={(emp) => setSelectedOnLeaveEmp(emp)}
+                emptyMessage="No employees currently on leave."
+              />
             </div>
           </div>
         </div>

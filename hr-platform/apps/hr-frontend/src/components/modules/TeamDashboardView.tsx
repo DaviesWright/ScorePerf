@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { colors, radii, shadows, typography } from "../../design-system/tokens";
+import { MetricCard } from "../../design-system/MetricCard";
+import { DataTable, Column } from "../../design-system/DataTable";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
@@ -70,9 +72,87 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
   const completedReviews = teamPerf.filter((p) => p.reviewStatus === "Completed").length;
   const reviewCompletionPct =
     teamPerf.length > 0 ? Math.round((completedReviews / teamPerf.length) * 100) : 0;
+  const avgLeaveUsed =
+    teamMembers.length > 0
+      ? Math.round((teamMembers.reduce((s, m) => s + m.annualUsed, 0) / teamMembers.length) * 10) / 10
+      : 0;
+
+  type RosterRow = {
+    id: number;
+    name: string;
+    roleAndPractice: string;
+    scoreText: string;
+    leaveLeftText: string;
+  };
+
+  const rosterRows: RosterRow[] = useMemo(
+    () =>
+      teamMembers.slice(0, 10).map((m) => {
+        const perf = teamPerf.find((p) => p.employeeId === m.id);
+        return {
+          id: m.id,
+          name: m.name,
+          roleAndPractice: `${m.jobTitle} · ${m.departmentName}`,
+          scoreText: perf ? `${perf.normalizedScore}/100` : "—",
+          leaveLeftText: `${m.annualAvailable}d`,
+        };
+      }),
+    [teamMembers, teamPerf],
+  );
+
+  const rosterColumns: Column<RosterRow>[] = [
+    {
+      header: "Team Member",
+      accessor: (row) => <span style={{ fontWeight: 600, color: colors.textPrimary }}>{row.name}</span>,
+    },
+    {
+      header: "Role & Practice",
+      accessor: (row) => <span style={{ color: colors.textSecondary }}>{row.roleAndPractice}</span>,
+    },
+    {
+      header: "Score",
+      align: "right",
+      accessor: (row) => (
+        <span style={{ fontWeight: 700, color: colors.indigoPrimary, ...typography.tabularNums }}>
+          {row.scoreText}
+        </span>
+      ),
+    },
+    {
+      header: "Leave Left",
+      align: "right",
+      accessor: (row) => (
+        <span style={{ color: colors.textSecondary, ...typography.tabularNums }}>
+          {row.leaveLeftText}
+        </span>
+      ),
+    },
+  ];
 
   return (
-    <div style={{ padding: "1.75rem 2rem", maxWidth: "1400px", margin: "0 auto" }}>
+    <div className="td-root" style={{ padding: "1.75rem 2rem", maxWidth: "1400px", margin: "0 auto" }}>
+      <style>{`
+        .td-root button:focus-visible {
+          outline: 2px solid ${colors.borderFocus};
+          outline-offset: 2px;
+        }
+        .td-split {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1.25rem;
+          align-items: start;
+        }
+        @media (max-width: 1023px) {
+          .td-split {
+            grid-template-columns: 1fr;
+          }
+        }
+        @media (max-width: 639px) {
+          .td-root {
+            padding: 1rem !important;
+          }
+        }
+      `}</style>
       <div
         style={{
           display: "flex",
@@ -84,7 +164,7 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
         }}
       >
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.3rem" }}>
             <Badge variant="info" size="sm">
               My Team · MSS
             </Badge>
@@ -96,16 +176,13 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
             style={{
               margin: 0,
               fontSize: typography.sizes.xl,
-              fontWeight: 800,
+              fontWeight: typography.weights.bold,
               color: colors.indigoPrimary,
               letterSpacing: "-0.02em",
             }}
           >
             Manager Team Dashboard
           </h1>
-          <p style={{ margin: "0.25rem 0 0", fontSize: typography.sizes.sm, color: colors.textSecondary }}>
-            Scoped strictly to your direct and indirect reports in {activeContext.scopeLabel}.
-          </p>
         </div>
 
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -130,87 +207,57 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
           gap: "1rem",
           marginBottom: "1.5rem",
         }}
       >
-        {[
-          {
-            label: "Direct Reports",
-            value: scope.direct.length,
-            sub: `${teamMembers.length} total in subtree`,
-            accent: colors.indigoAction,
-          },
-          {
-            label: "Pending Leave Approvals",
-            value: pendingLeaves.length,
-            sub: `${teamLeaves.length} total team requests`,
-            accent: "#d97706",
-          },
-          {
-            label: "Team Review Completion",
-            value: `${reviewCompletionPct}%`,
-            sub: `${completedReviews} of ${teamPerf.length} completed`,
-            accent: colors.emeraldDark,
-          },
-          {
-            label: "Avg Team Leave Used",
-            value: `${
-              teamMembers.length > 0
-                ? Math.round(
-                    (teamMembers.reduce((s, m) => s + m.annualUsed, 0) / teamMembers.length) * 10,
-                  ) / 10
-                : 0
-            }d`,
-            sub: "Per employee this cycle",
-            accent: "#0284c7",
-          },
-        ].map((kpi) => (
-          <div
-            key={kpi.label}
-            style={{
-              backgroundColor: colors.surface,
-              border: `1px solid ${colors.border}`,
-              borderLeft: `4px solid ${kpi.accent}`,
-              borderRadius: radii.lg,
-              padding: "1.1rem 1.25rem",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <div style={{ fontSize: typography.sizes.xs, fontWeight: 700, color: colors.textMuted }}>
-              {kpi.label}
-            </div>
-            <div
-              style={{
-                fontSize: "1.75rem",
-                fontWeight: 800,
-                color: colors.textPrimary,
-                marginTop: "0.25rem",
-                lineHeight: 1.1,
-              }}
-            >
-              {kpi.value}
-            </div>
-            <div style={{ fontSize: "11px", color: colors.textSecondary, marginTop: "0.3rem" }}>
-              {kpi.sub}
-            </div>
-          </div>
-        ))}
+        <MetricCard
+          label="Direct Reports"
+          value={scope.direct.length}
+          subtext={`${teamMembers.length} total in subtree`}
+          variant="indigo"
+          icon={<Icons.Users size={16} />}
+        />
+        <MetricCard
+          label="Pending Leave Approvals"
+          value={pendingLeaves.length}
+          subtext={`${teamLeaves.length} total team requests`}
+          variant="peach"
+          icon={<Icons.Calendar size={16} />}
+          badge={pendingLeaves.length > 0 ? <Badge variant="warning" size="sm">Action Due</Badge> : undefined}
+          onClick={() => onNavigate("time_and_leave")}
+        />
+        <MetricCard
+          label="Team Review Completion"
+          value={`${reviewCompletionPct}%`}
+          subtext={`${completedReviews} of ${teamPerf.length} completed`}
+          variant="emerald"
+          icon={<Icons.Target size={16} />}
+          onClick={() => onNavigate("performance_pms")}
+        />
+        <MetricCard
+          label="Avg Team Leave Used"
+          value={`${avgLeaveUsed}d`}
+          subtext="Per employee this cycle"
+          variant="cyan"
+          icon={<Icons.Clock size={16} />}
+        />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: "1.25rem" }}>
+      <div className="td-split">
         {/* Pending Team Approvals */}
         <section
           style={{
+            minWidth: 0,
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
-            borderRadius: radii.lg,
+            borderRadius: radii.md,
             padding: "1.25rem",
             boxShadow: shadows.xs,
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.85rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", marginBottom: "0.85rem" }}>
             <h2 style={{ margin: 0, fontSize: typography.sizes.base, fontWeight: 700, color: colors.textPrimary }}>
               Team Leave Approvals Inbox
             </h2>
@@ -231,6 +278,7 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    flexWrap: "wrap",
                     gap: "0.75rem",
                     padding: "0.7rem 0.85rem",
                     border: `1px solid ${colors.border}`,
@@ -238,11 +286,11 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
                     backgroundColor: colors.bgApp,
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, flex: "1 1 180px" }}>
                     <div style={{ fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>
                       {req.firstName} {req.lastName}
                     </div>
-                    <div style={{ fontSize: "11px", color: colors.textSecondary }}>
+                    <div style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, ...typography.tabularNums }}>
                       {req.leaveType} · {req.startDate} to {req.endDate} ({req.requestedDays}d)
                     </div>
                   </div>
@@ -271,52 +319,32 @@ export const TeamDashboardView: React.FC<TeamDashboardViewProps> = ({
         {/* Direct & Subtree Team Roster (Summary Only — No Private ESS Documents) */}
         <section
           style={{
+            minWidth: 0,
             backgroundColor: colors.surface,
             border: `1px solid ${colors.border}`,
-            borderRadius: radii.lg,
+            borderRadius: radii.md,
             padding: "1.25rem",
             boxShadow: shadows.xs,
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.85rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
             <h2 style={{ margin: 0, fontSize: typography.sizes.base, fontWeight: 700, color: colors.textPrimary }}>
               Scoped Team Roster
             </h2>
-            <span style={{ fontSize: "11px", color: colors.textMuted, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-              <Icons.ShieldCheck size={13} color={colors.indigoAction} />
+            <span style={{ fontSize: typography.sizes.xs, color: colors.textMuted, display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+              <Icons.ShieldCheck size={14} color={colors.indigoAction} />
               <span>Summary scope only</span>
             </span>
           </div>
-          <div style={{ display: "grid", gap: "0.5rem", maxHeight: "320px", overflowY: "auto" }}>
-            {teamMembers.slice(0, 10).map((m) => {
-              const perf = teamPerf.find((p) => p.employeeId === m.id);
-              return (
-                <div
-                  key={m.id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    padding: "0.55rem 0.75rem",
-                    borderBottom: `1px solid ${colors.border}`,
-                    fontSize: typography.sizes.xs,
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, color: colors.textPrimary }}>{m.name}</div>
-                    <div style={{ color: colors.textMuted }}>{m.jobTitle} · {m.departmentName}</div>
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <div style={{ fontWeight: 700, color: colors.indigoPrimary }}>
-                      {perf ? `${perf.normalizedScore}/100` : "—"}
-                    </div>
-                    <div style={{ color: colors.textMuted }}>
-                      Leave: {m.annualAvailable}d left
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+          <div style={{ maxHeight: "360px", overflowY: "auto" }}>
+            <DataTable<RosterRow>
+              columns={rosterColumns}
+              data={rosterRows}
+              keyExtractor={(row) => row.id}
+              density="compact"
+              stickyHeader
+              emptyMessage="No team members in this scope."
+            />
           </div>
         </section>
       </div>
