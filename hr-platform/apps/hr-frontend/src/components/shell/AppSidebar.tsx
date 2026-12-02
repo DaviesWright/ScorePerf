@@ -3,6 +3,7 @@ import { colors, typography, radii } from "../../design-system/tokens";
 import { Icons } from "../../design-system/Icons";
 import { UserAvatar } from "../common/UserAvatar";
 import { isViewEnabled } from "../../config/modules";
+import { resolveViewConfig } from "../../config/viewConfig";
 
 export type ModuleViewKey =
   | "self_service"
@@ -199,6 +200,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   }[] => {
     // 1. ESS — EMPLOYEE SELF-SERVICE (/ess) — TC-ARCH-01: No directory route in ESS
     if (persona === "employee") {
+      const cfg = resolveViewConfig("employee");
       return [
         {
           group: "MY WORK",
@@ -213,6 +215,15 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               label: "My Leave",
               icon: Icons.Calendar,
             },
+            ...(cfg.employeeOrgChart
+              ? [
+                  {
+                    key: "organogram" as ModuleViewKey,
+                    label: "Org Chart",
+                    icon: Icons.GitBranch,
+                  },
+                ]
+              : []),
             {
               key: "celebrations" as ModuleViewKey,
               label: "Celebrations",
