@@ -25,6 +25,7 @@ import {
   type KeyResultInput,
 } from "@hr-platform/shared";
 import { KrHealthDot, OkrDetailDrawer, ScoreExplainerBadge } from "./PerformancePhase1Components";
+import { OneOnOneActionsPanel } from "./OneOnOneActionsPanel";
 
 export interface MyObjective {
   id: number;
@@ -831,6 +832,11 @@ export const MyPerformanceScreen: React.FC<MyPerformanceScreenProps> = ({ realSe
               setStatusMessage(`Saved ${updatedKrs.length} Key Result(s) and updated objective score (${computed.score}%).`);
               setTimeout(() => setStatusMessage(null), 3500);
             }}
+          />
+
+          <OneOnOneActionsPanel
+            mode="employee"
+            realSession={realSession}
           />
         </div>
         );

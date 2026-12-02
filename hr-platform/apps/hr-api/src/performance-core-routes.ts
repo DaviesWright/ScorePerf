@@ -432,6 +432,10 @@ export function createPerformanceCoreRoutes(getSql: (env: Env) => any) {
         framework: z.enum(["BSC", "OKR", "MBO"]).optional(),
         goalId: z.string().optional(),
         taskWeightPct: z.number().min(0).max(100),
+        periodStarted: z.boolean().optional(),
+        periodClosed: z.boolean().optional(),
+        reason: z.string().trim().max(500).optional(),
+        exceptionReason: z.string().trim().max(500).optional(),
       })
     ),
     async (c) => {
@@ -441,6 +445,18 @@ export function createPerformanceCoreRoutes(getSql: (env: Env) => any) {
         return c.json({ error: { code: "PERF_FORBIDDEN", message: "Employees cannot alter task completion weights." } }, 403);
       }
       const body = c.req.valid("json");
+      if (body.periodClosed && !(body.exceptionReason && body.exceptionReason.trim().length >= 5)) {
+        return c.json(
+          { error: { code: "PERIOD_CLOSED", message: "TCW is locked at period close; an exception reason is required." } },
+          403,
+        );
+      }
+      if (body.periodStarted && !(body.reason && body.reason.trim().length >= 5)) {
+        return c.json(
+          { error: { code: "REASON_REQUIRED", message: "Changing TCW after period start requires a reason (min 5 characters)." } },
+          400,
+        );
+      }
       const sql = getSql(c.env);
       const tenantId = String(companyId);
 
@@ -450,7 +466,12 @@ export function createPerformanceCoreRoutes(getSql: (env: Env) => any) {
           SET task_weight_override_pct = ${body.taskWeightPct}, updated_by = ${String(userId)}, updated_at = NOW()
           WHERE id = ${body.goalId} AND (tenant_id = ${tenantId} OR tenant_id = 'default')
         `;
-        return c.json({ updated: "objective", goalId: body.goalId, taskWeightPct: body.taskWeightPct });
+        return c.json({
+          updated: "objective",
+          goalId: body.goalId,
+          taskWeightPct: body.taskWeightPct,
+          reason: body.exceptionReason ?? body.reason ?? null,
+        });
       }
 
       const fw = body.framework ?? "OKR";
@@ -462,7 +483,12 @@ export function createPerformanceCoreRoutes(getSql: (env: Env) => any) {
           AND pfp.framework_type = ${fw}
           AND (pfp.tenant_id = ${tenantId} OR pfp.tenant_id = 'default')
       `;
-      return c.json({ updated: "framework", framework: fw, taskWeightPct: body.taskWeightPct });
+      return c.json({
+        updated: "framework",
+        framework: fw,
+        taskWeightPct: body.taskWeightPct,
+        reason: body.exceptionReason ?? body.reason ?? null,
+      });
     }
   );
 

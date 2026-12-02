@@ -60,6 +60,8 @@ export interface KeyResultInput {
   actual: number;
   lowerIsBetter?: boolean;
   weight: number; // relative weight within objective (default 1)
+  /** Optional Task Contribution Weight (0..100) override for Q1/Q2 two-tier scoring. */
+  taskWeightPct?: number;
   streams?: KeyResultStreams;
 }
 
@@ -77,6 +79,8 @@ export interface ScoredObjectiveInput {
   title: string;
   weight: number; // relative or % weight within appraisal
   period?: string;
+  /** Effective Task Contribution Weight (0..100) for KRs under this Objective (Q1). */
+  taskWeightPct?: number;
   keyResults: KeyResultInput[];
 }
 
@@ -172,10 +176,35 @@ export function getKrHealth(score: number): KrHealthStatus {
 }
 
 /**
- * §4.2 KR Score = sum(w_type * TypeScore) / sum(w_type) over active input types.
+ * Resolves effective Task Contribution Weight (0..100):
+ * Objective override (Q1) > period default > 30% fallback.
  */
-export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResult {
-  const breakdown: ScoreExplainerItem[] = [];
+export function resolveEffectiveTaskWeight(opts: {
+  objectiveOverridePct?: number | null;
+  periodDefaultPct?: number | null;
+}): number {
+  if (opts.objectiveOverridePct !== undefined && opts.objectiveOverridePct !== null) {
+    return round2(clamp100(opts.objectiveOverridePct));
+  }
+  if (opts.periodDefaultPct !== undefined && opts.periodDefaultPct !== null) {
+    return round2(clamp100(opts.periodDefaultPct));
+  }
+  return 30;
+}
+
+/**
+ * §4.2 KR Score:
+ * - When `taskWeightPct` is provided (Q1/Q2): `(TCW * TaskComponent) + ((1 - TCW) * OtherComponents)`
+ *   where `OtherComponents` combines active non-task streams (metric, project, engagement) per existing weights,
+ *   and `TCW` is excluded when `plannedTasks <= 0` (BR-09 / BR-10).
+ * - When `taskWeightPct` is omitted: preserves flat weighted average across active streams.
+ */
+export function calculateKeyResultScore(
+  kr: KeyResultInput,
+  options?: { taskWeightPct?: number },
+): KeyResultScoreResult {
+  const nonTaskBreakdown: ScoreExplainerItem[] = [];
+  let taskItem: ScoreExplainerItem | null = null;
   const streams = kr.streams;
 
   if (streams) {
@@ -186,7 +215,7 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
         streams.metric.lowerIsBetter ?? kr.lowerIsBetter,
       );
       const w = streams.metric.weight ?? 1;
-      breakdown.push({
+      nonTaskBreakdown.push({
         label: "Metric",
         sourceType: "metric",
         rawScore: s,
@@ -201,14 +230,14 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
         streams.task.plannedTasks,
       );
       const w = streams.task.weight ?? 1;
-      breakdown.push({
+      taskItem = {
         label: `Tasks (${streams.task.cadence ?? "weekly"})`,
         sourceType: "task",
         rawScore: s,
         weight: w,
         weightedContribution: s * w,
         detail: `${streams.task.completedTasks} of ${streams.task.plannedTasks} tasks`,
-      });
+      };
     }
     if (streams.project && streams.project.deliverableScores.length > 0) {
       const avg =
@@ -216,7 +245,7 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
         streams.project.deliverableScores.length;
       const s = round2(clamp100(avg));
       const w = streams.project.weight ?? 1;
-      breakdown.push({
+      nonTaskBreakdown.push({
         label: "Project Deliverables",
         sourceType: "project",
         rawScore: s,
@@ -231,7 +260,7 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
         streams.engagement.engagementScores.length;
       const s = round2(clamp100(avg));
       const w = streams.engagement.weight ?? 1;
-      breakdown.push({
+      nonTaskBreakdown.push({
         label: "Client Engagements",
         sourceType: "engagement",
         rawScore: s,
@@ -243,7 +272,7 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
   }
 
   // Fallback to direct KR metric if no explicit stream array was provided
-  if (breakdown.length === 0) {
+  if (nonTaskBreakdown.length === 0 && !taskItem) {
     const s =
       kr.metricType === "binary"
         ? kr.actual >= kr.target && kr.target > 0
@@ -252,7 +281,7 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
             ? 100
             : 0
         : calculateMetricScore(kr.actual, kr.target, kr.lowerIsBetter);
-    breakdown.push({
+    nonTaskBreakdown.push({
       label: kr.metricType === "binary" ? "Binary" : "Metric",
       sourceType: "metric",
       rawScore: s,
@@ -262,6 +291,74 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
     });
   }
 
+  const configuredTcwPct = options?.taskWeightPct ?? kr.taskWeightPct;
+  if (configuredTcwPct !== undefined) {
+    const otherTotalW = nonTaskBreakdown.reduce((sum, item) => sum + item.weight, 0);
+    const otherScore =
+      nonTaskBreakdown.length > 0 && otherTotalW > 0
+        ? round2(
+            nonTaskBreakdown.reduce((sum, item) => sum + item.weightedContribution, 0) /
+              otherTotalW,
+          )
+        : null;
+
+    const hasLinkedTasks = Boolean(streams?.task && streams.task.plannedTasks > 0);
+    if (!hasLinkedTasks || !taskItem) {
+      // BR-09 / BR-10: no linked tasks (or all cancelled) -> exclude TCW, score on OtherComponents only
+      const score = otherScore ?? 0;
+      return {
+        id: kr.id,
+        title: kr.title,
+        score,
+        weight: kr.weight,
+        health: getKrHealth(score),
+        breakdown: nonTaskBreakdown.map((b) => ({
+          ...b,
+          weightedContribution: otherTotalW > 0 ? round2((b.rawScore * b.weight) / otherTotalW) : 0,
+        })),
+      };
+    }
+
+    if (otherScore === null) {
+      // Pure task-only KR with no OtherComponents
+      return {
+        id: kr.id,
+        title: kr.title,
+        score: taskItem.rawScore,
+        weight: kr.weight,
+        health: getKrHealth(taskItem.rawScore),
+        breakdown: [{ ...taskItem, weight: 1, weightedContribution: taskItem.rawScore }],
+      };
+    }
+
+    const tcw = clamp100(configuredTcwPct) / 100;
+    const otherShare = 1 - tcw;
+    const blendedScore = round2(tcw * taskItem.rawScore + otherShare * otherScore);
+    const scaledNonTask = nonTaskBreakdown.map((b) => {
+      const effectiveW = otherTotalW > 0 ? otherShare * (b.weight / otherTotalW) : 0;
+      return {
+        ...b,
+        weight: round2(effectiveW * 100),
+        weightedContribution: round2(b.rawScore * effectiveW),
+      };
+    });
+    const scaledTask: ScoreExplainerItem = {
+      ...taskItem,
+      weight: round2(tcw * 100),
+      weightedContribution: round2(taskItem.rawScore * tcw),
+    };
+
+    return {
+      id: kr.id,
+      title: kr.title,
+      score: blendedScore,
+      weight: kr.weight,
+      health: getKrHealth(blendedScore),
+      breakdown: [...scaledNonTask, scaledTask],
+    };
+  }
+
+  const breakdown = taskItem ? [...nonTaskBreakdown, taskItem] : nonTaskBreakdown;
   const totalW = breakdown.reduce((sum, item) => sum + item.weight, 0);
   const rawScore =
     totalW > 0
@@ -287,7 +384,12 @@ export function calculateKeyResultScore(kr: KeyResultInput): KeyResultScoreResul
  * §4.2 Objective Score = sum(KR_i * w_i) / sum(w_i)
  */
 export function calculateObjectiveScore(obj: ScoredObjectiveInput): ObjectiveScoreResult {
-  const krResults = obj.keyResults.map(calculateKeyResultScore);
+  const krResults = obj.keyResults.map((kr) =>
+    calculateKeyResultScore(
+      kr,
+      obj.taskWeightPct !== undefined ? { taskWeightPct: obj.taskWeightPct } : undefined,
+    ),
+  );
   const totalW = krResults.reduce((sum, k) => sum + Math.max(0, k.weight), 0);
   const score =
     totalW > 0
