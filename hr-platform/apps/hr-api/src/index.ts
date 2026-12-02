@@ -45,6 +45,7 @@ import { createCelebrationsRoutes } from "./celebrations-routes";
 import { createAnalyticsRoutes } from "./analytics-routes";
 import { createPerformanceCoreRoutes } from "./performance-core-routes";
 import { createOneOnOneActionRoutes } from "./one-on-one-actions-routes";
+import { createProjectDashboardRoutes } from "./project-dashboard-routes";
 import { createPerformanceV12Routes } from "./performance-v12-routes";
 import { createPerformanceMboRoutes } from "./performance-mbo-routes";
 import { createPerformanceCalibrationRoutes } from "./performance-calibration-routes";
@@ -2931,6 +2932,7 @@ app.route("/", createAnalyticsRoutes(getSql));
 app.route("/", createPerformanceCoreRoutes(getSql));
 // 1:1 Meeting Action Items -> Key Result -> OKR Score linkage & audit trail.
 app.route("/", createOneOnOneActionRoutes(getSql));
+app.route("/", createProjectDashboardRoutes(getSql));
 // Performance BUILD.md v1.1 & v1.2: Objective Volume Policy (8-10), Demo Appraisal Workspace, Manager Appraisal Queue & Delegation.
 app.route("/", createPerformanceV12Routes(getSql));
 // MBO review cycle close: computed MBO rating from goal scores (BUILD.md §7.4). See performance-mbo-routes.ts.
