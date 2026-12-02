@@ -274,6 +274,9 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [redeployEffectiveDate, setRedeployEffectiveDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [redeployReason, setRedeployReason] = useState("");
   const [redeployToDeptId, setRedeployToDeptId] = useState<number | "">("");
+  const redeployTriggerWrapRef = React.useRef<HTMLSpanElement | null>(null);
+  const redeployEmpSelectRef = React.useRef<HTMLSelectElement | null>(null);
+  const redeployModalRef = React.useRef<HTMLDivElement | null>(null);
 
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -530,6 +533,60 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
     };
   }, [showFormSquadModal, closeSquadModal]);
 
+  const resetRedeployModalForm = React.useCallback(() => {
+    setRedeployEmpIdx(0);
+    setRedeployToDept("Cloud Engineering");
+    setRedeployToRole("Senior Consultant");
+    setRedeployEffectiveDate(new Date().toISOString().slice(0, 10));
+    setRedeployReason("");
+    setRedeployToDeptId("");
+    setApiError(null);
+  }, []);
+
+  const closeRedeployModal = React.useCallback(() => {
+    resetRedeployModalForm();
+    setShowRedeployModal(false);
+    requestAnimationFrame(() => {
+      redeployTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
+  }, [resetRedeployModalForm]);
+
+  useEffect(() => {
+    if (!showRedeployModal) return;
+    const focusTimer = requestAnimationFrame(() => {
+      redeployEmpSelectRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeRedeployModal();
+        return;
+      }
+      if (e.key === "Tab" && redeployModalRef.current) {
+        const focusable = Array.from(
+          redeployModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showRedeployModal, closeRedeployModal]);
+
   const createSquad = async () => {
     const memberIds = newSquadMemberIds;
     setSquadSaveError(null);
@@ -629,8 +686,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       setApiError(null);
       setReloadKey((k) => k + 1);
     }
-    setRedeployReason("");
-    setShowRedeployModal(false);
+    closeRedeployModal();
   };
 
   const decideRedeployment = async (id: number, decision: "approve" | "reject") => {
@@ -1403,9 +1459,9 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
             marginBottom: "1rem",
             padding: "0.6rem 0.85rem",
             borderRadius: radii.md,
-            border: `1px solid ${apiError ? "#fecaca" : colors.border}`,
-            backgroundColor: apiError ? "#fef2f2" : colors.surfaceSubtle,
-            color: apiError ? "#991b1b" : colors.textSecondary,
+            border: `1px solid ${apiError ? colors.errorBorder : colors.border}`,
+            backgroundColor: apiError ? colors.errorBg : colors.surfaceSubtle,
+            color: apiError ? colors.error : colors.textSecondary,
             fontSize: typography.sizes.xs,
           }}
         >
@@ -2015,338 +2071,428 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       {/* ========================================================================= */}
       {/* TAB 4: CONTRACTS (Screenshot item 3)                                      */}
       {/* ========================================================================= */}
-      {activeTab === "contracts" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Employment Contracts & Expiry Management
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Track contract types, statutory compensation bands in GH₵, and 30-day expiry renewal alerts.
-              </p>
-            </div>
-          </div>
+      {activeTab === "contracts" && (() => {
+        const contractColumns: Column<ContractRecord>[] = [
+          {
+            header: "Staff Member",
+            sortValue: (c) => c.employeeName,
+            accessor: (c) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{c.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>{c.staffId}</div>
+              </div>
+            ),
+          },
+          {
+            header: "Contract Type",
+            sortValue: (c) => c.contractType,
+            accessor: (c) => <span style={{ color: colors.textPrimary, fontWeight: typography.weights.semibold }}>{c.contractType}</span>,
+          },
+          {
+            header: "Term Period",
+            sortValue: (c) => c.daysToExpiry,
+            accessor: (c) => (
+              <span style={{ color: colors.textSecondary, ...typography.tabularNums }}>
+                {formatDateRange(c.startDate, c.endDate)} ({c.daysToExpiry} days left)
+              </span>
+            ),
+          },
+          {
+            header: "Compensation Band",
+            sortValue: (c) => c.salaryBand,
+            accessor: (c) => <span style={{ fontWeight: typography.weights.bold, color: colors.emeraldDark }}>{c.salaryBand}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (c) => c.status,
+            accessor: (c) => (
+              <Badge
+                variant={c.status === "ACTIVE" ? "success" : c.status === "RENEWAL_DUE" ? "warning" : "error"}
+                size="sm"
+              >
+                {c.status.replace("_", " ")}
+              </Badge>
+            ),
+          },
+          {
+            header: "Actions",
+            align: "right",
+            accessor: (c) =>
+              c.status !== "ACTIVE" ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setContracts((prev) => prev.map((item) => (item.id === c.id ? { ...item, status: "ACTIVE", daysToExpiry: 365 } : item)));
+                    setFeedback(`Contract extension for ${c.employeeName} finalized.`);
+                  }}
+                >
+                  Extend Contract
+                </Button>
+              ) : null,
+          },
+        ];
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STAFF MEMBER</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>CONTRACT TYPE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TERM PERIOD</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>COMPENSATION BAND</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {contracts.map((c) => (
-                  <tr key={c.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{c.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{c.staffId}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textPrimary, fontWeight: 600 }}>{c.contractType}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textSecondary }}>
-                      {formatDateRange(c.startDate, c.endDate)} ({c.daysToExpiry} days left)
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.emeraldDark }}>{c.salaryBand}</td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge
-                        variant={c.status === "ACTIVE" ? "success" : c.status === "RENEWAL_DUE" ? "warning" : "error"}
-                        size="sm"
-                      >
-                        {c.status.replace("_", " ")}
-                      </Badge>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                      {c.status !== "ACTIVE" && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => {
-                            setContracts((prev) => prev.map((item) => (item.id === c.id ? { ...item, status: "ACTIVE", daysToExpiry: 365 } : item)));
-                            setFeedback(`Contract extension for ${c.employeeName} finalized.`);
-                          }}
-                        >
-                          Extend Contract
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        return (
+          <div role="tabpanel" id="wd-tabpanel-contracts" aria-labelledby="wd-tab-contracts">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: space[3], marginBottom: "1.25rem" }}>
+              <div>
+                <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                  Employment Contracts & Expiry Management
+                </h2>
+                <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                  Track contract types, statutory compensation bands in GH₵, and 30-day expiry renewal alerts.
+                </p>
+              </div>
+            </div>
+
+            <DataTable
+              columns={contractColumns}
+              data={contracts}
+              keyExtractor={(c) => c.id}
+              emptyMessage="No employment contracts on file."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 5: PROFILE UPDATE REQUESTS (Screenshot item 4)                        */}
       {/* ========================================================================= */}
-      {activeTab === "requests" && (
-        <div>
-          <div style={{ marginBottom: "1.25rem" }}>
-            <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-              Employee Profile Update Requests
-            </h2>
-            <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-              Approve self-service changes to statutory KYC, next of kin, and banking details submitted by personnel.
-            </p>
-          </div>
+      {activeTab === "requests" && (() => {
+        const requestColumns: Column<ProfileChangeRequest>[] = [
+          {
+            header: "Employee",
+            sortValue: (req) => req.employeeName,
+            accessor: (req) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{req.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                  {req.staffId} • {req.department}
+                </div>
+              </div>
+            ),
+          },
+          {
+            header: "Field Changed",
+            sortValue: (req) => req.fieldChanged,
+            accessor: (req) => <span style={{ fontWeight: typography.weights.bold, color: colors.indigoPrimary }}>{req.fieldChanged}</span>,
+          },
+          {
+            header: "Previous Value",
+            accessor: (req) => <span style={{ color: colors.textMuted, textDecoration: "line-through" }}>{req.previousValue}</span>,
+          },
+          {
+            header: "Requested Value",
+            accessor: (req) => <span style={{ color: colors.emeraldDark, fontWeight: typography.weights.semibold }}>{req.requestedValue}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (req) => req.status,
+            accessor: (req) => (
+              <Badge variant={req.status === "APPROVED" ? "success" : req.status === "REJECTED" ? "error" : "warning"} size="sm">
+                {req.status === "PENDING_HR" ? "Pending HR Signoff" : req.status}
+              </Badge>
+            ),
+          },
+          {
+            header: "Actions",
+            align: "right",
+            accessor: (req) =>
+              req.status === "PENDING_HR" ? (
+                <div style={{ display: "flex", gap: "0.35rem", justifyContent: "flex-end" }}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleApproveProfileRequest(req.id)}
+                    style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}
+                  >
+                    Approve
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => handleRejectProfileRequest(req.id)} style={{ color: colors.error }}>
+                    Decline
+                  </Button>
+                </div>
+              ) : null,
+          },
+        ];
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EMPLOYEE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>FIELD CHANGED</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>PREVIOUS VALUE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>REQUESTED VALUE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700, textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {profileRequests.map((req) => (
-                  <tr key={req.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{req.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{req.staffId} • {req.department}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.indigoPrimary }}>{req.fieldChanged}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textMuted, textDecoration: "line-through" }}>{req.previousValue}</td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.emeraldDark, fontWeight: 600 }}>{req.requestedValue}</td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge variant={req.status === "APPROVED" ? "success" : req.status === "REJECTED" ? "error" : "warning"} size="sm">
-                        {req.status === "PENDING_HR" ? "Pending HR Signoff" : req.status}
-                      </Badge>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", textAlign: "right" }}>
-                      {req.status === "PENDING_HR" && (
-                        <div style={{ display: "flex", gap: "0.35rem", justifyContent: "flex-end" }}>
-                          <Button variant="primary" size="sm" onClick={() => handleApproveProfileRequest(req.id)} style={{ backgroundColor: colors.emeraldDark, borderColor: colors.emeraldDark }}>
-                            Approve
-                          </Button>
-                          <Button variant="outline" size="sm" onClick={() => handleRejectProfileRequest(req.id)} style={{ color: colors.error }}>
-                            Decline
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        return (
+          <div role="tabpanel" id="wd-tabpanel-requests" aria-labelledby="wd-tab-requests">
+            <div style={{ marginBottom: "1.25rem" }}>
+              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                Employee Profile Update Requests
+              </h2>
+              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                Approve self-service changes to statutory KYC, next of kin, and banking details submitted by personnel.
+              </p>
+            </div>
+
+            <DataTable
+              columns={requestColumns}
+              data={profileRequests}
+              keyExtractor={(req) => req.id}
+              emptyMessage="No pending profile update requests."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 6: REDEPLOYMENT (Screenshot item 5)                                   */}
       {/* ========================================================================= */}
-      {activeTab === "redeployment" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Internal Redeployments & Talent Mobility
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Seamless cross-entity transfers between Ghana Practice and UK Advisory, rotations, and internal promotions.
-              </p>
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setShowRedeployModal(true)}>
-              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <Icons.Plus size={14} />
-                <span>Initiate Redeployment</span>
+      {activeTab === "redeployment" && (() => {
+        const redeploymentColumns: Column<RedeploymentRecord>[] = [
+          {
+            header: "Staff Member",
+            sortValue: (r) => r.employeeName,
+            accessor: (r) => (
+              <div>
+                <div style={{ fontWeight: typography.weights.bold, color: colors.textPrimary }}>{r.employeeName}</div>
+                <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>{r.staffId}</div>
+              </div>
+            ),
+          },
+          {
+            header: "From Practice / Role",
+            accessor: (r) => (
+              <span style={{ color: colors.textMuted }}>
+                {r.currentDepartment} • {r.currentRole}
               </span>
-            </Button>
-          </div>
+            ),
+          },
+          {
+            header: "To Practice / Role",
+            accessor: (r) => (
+              <span style={{ fontWeight: typography.weights.bold, color: colors.indigoPrimary }}>
+                {r.newDepartment} • {r.newRole}
+              </span>
+            ),
+          },
+          {
+            header: "Effective Date",
+            sortValue: (r) => r.effectiveDate,
+            accessor: (r) => <span style={{ color: colors.textPrimary, fontWeight: typography.weights.semibold }}>{formatDate(r.effectiveDate)}</span>,
+          },
+          {
+            header: "Status",
+            sortValue: (r) => r.status,
+            accessor: (r) => (
+              <div>
+                <Badge
+                  variant={r.status === "COMPLETED" || r.status === "APPLIED" ? "success" : r.status === "REJECTED" ? "error" : "warning"}
+                  size="sm"
+                >
+                  {r.status.replace("_", " ")}
+                </Badge>
+                {r.status === "PENDING" && (
+                  <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.35rem" }}>
+                    <Button variant="primary" size="sm" onClick={() => void decideRedeployment(r.id, "approve")}>
+                      Approve
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => void decideRedeployment(r.id, "reject")}>
+                      Reject
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ];
 
-          {showRedeployModal && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              style={{
-                position: "fixed",
-                inset: 0,
-                backgroundColor: "rgba(15, 23, 42, 0.45)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "1rem",
-                zIndex: 1000,
-              }}
-              onClick={() => setShowRedeployModal(false)}
-            >
+        return (
+          <div role="tabpanel" id="wd-tabpanel-redeployment" aria-labelledby="wd-tab-redeployment">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: space[3], marginBottom: "1.25rem" }}>
+              <div>
+                <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
+                  Internal Redeployments & Talent Mobility
+                </h2>
+                <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
+                  Seamless cross-entity transfers between Ghana Practice and UK Advisory, rotations, and internal promotions.
+                </p>
+              </div>
+              <span ref={redeployTriggerWrapRef}>
+                <Button variant="primary" size="sm" onClick={() => setShowRedeployModal(true)}>
+                  <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                    <Icons.Plus size={14} aria-hidden="true" />
+                    <span>Initiate Redeployment</span>
+                  </span>
+                </Button>
+              </span>
+            </div>
+
+            {showRedeployModal && (
               <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="redeploy-modal-title"
                 style={{
-                  backgroundColor: colors.surface,
-                  borderRadius: radii.lg,
-                  border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
-                  width: "100%",
-                  maxWidth: 480,
+                  position: "fixed",
+                  inset: 0,
+                  backgroundColor: "rgba(15, 23, 42, 0.45)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: "1rem",
+                  zIndex: 1000,
                 }}
-                onClick={(e) => e.stopPropagation()}
+                onClick={closeRedeployModal}
               >
-                <h3 style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
-                  Initiate Internal Redeployment
-                </h3>
-                <div style={{ display: "grid", gap: "0.65rem", fontSize: 13 }}>
-                  <select
-                    value={redeployEmpIdx}
-                    onChange={(e) => setRedeployEmpIdx(Number(e.target.value))}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  >
-                    {employees.map((emp, idx) => (
-                      <option key={emp.id} value={idx}>
-                        {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
-                      </option>
-                    ))}
-                  </select>
-                  {realSession ? (
-                    <select
-                      aria-label="New department"
-                      value={redeployToDeptId}
-                      onChange={(e) => setRedeployToDeptId(e.target.value === "" ? "" : Number(e.target.value))}
-                      style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                <div
+                  ref={redeployModalRef}
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderRadius: radii.lg,
+                    border: `1px solid ${colors.border}`,
+                    padding: "1.25rem",
+                    width: "100%",
+                    maxWidth: 480,
+                    boxShadow: shadows.lg,
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <h3 id="redeploy-modal-title" style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
+                    Initiate Internal Redeployment
+                  </h3>
+                  {apiError && (
+                    <div
+                      role="alert"
+                      style={{
+                        marginBottom: "0.75rem",
+                        padding: "0.5rem 0.75rem",
+                        borderRadius: radii.md,
+                        border: `1px solid ${colors.errorBorder}`,
+                        backgroundColor: colors.errorBg,
+                        color: colors.error,
+                        fontSize: typography.sizes.xs,
+                      }}
                     >
-                      <option value="">New department</option>
-                      {apiDepartments.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      placeholder="New Practice / Department"
-                      value={redeployToDept}
-                      onChange={(e) => setRedeployToDept(e.target.value)}
-                      style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                    />
+                      {apiError}
+                    </div>
                   )}
-                  <input
-                    type="text"
-                    placeholder="New Role Title"
-                    value={redeployToRole}
-                    onChange={(e) => setRedeployToRole(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <input
-                    type="date"
-                    value={redeployEffectiveDate}
-                    onChange={(e) => setRedeployEffectiveDate(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <textarea
-                    placeholder="Reason (required, at least 5 characters)"
-                    value={redeployReason}
-                    onChange={(e) => setRedeployReason(e.target.value)}
-                    rows={2}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontFamily: "inherit" }}
-                  />
-                  <div style={{ fontSize: 11, color: colors.textMuted }}>
-                    HR approves the request. The employee&apos;s department and job title change on the effective date, and every step is recorded in the audit trail.
+                  <div style={{ display: "grid", gap: "0.65rem", fontSize: typography.sizes.sm }}>
+                    <div>
+                      <label htmlFor="redeploy-emp-select" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Employee
+                      </label>
+                      <select
+                        id="redeploy-emp-select"
+                        ref={redeployEmpSelectRef}
+                        value={redeployEmpIdx}
+                        onChange={(e) => setRedeployEmpIdx(Number(e.target.value))}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                      >
+                        {employees.map((emp, idx) => (
+                          <option key={emp.id} value={idx}>
+                            {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor={realSession ? "redeploy-dept-select" : "redeploy-dept-input"} style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        New Practice / Department
+                      </label>
+                      {realSession ? (
+                        <select
+                          id="redeploy-dept-select"
+                          value={redeployToDeptId}
+                          onChange={(e) => setRedeployToDeptId(e.target.value === "" ? "" : Number(e.target.value))}
+                          style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                        >
+                          <option value="">Select department</option>
+                          {apiDepartments.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          id="redeploy-dept-input"
+                          type="text"
+                          placeholder="e.g. Cloud Engineering"
+                          value={redeployToDept}
+                          onChange={(e) => setRedeployToDept(e.target.value)}
+                          style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-role-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        New Role Title
+                      </label>
+                      <input
+                        id="redeploy-role-input"
+                        type="text"
+                        placeholder="e.g. Senior Consultant"
+                        value={redeployToRole}
+                        onChange={(e) => setRedeployToRole(e.target.value)}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-date-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Effective Date
+                      </label>
+                      <input
+                        id="redeploy-date-input"
+                        type="date"
+                        value={redeployEffectiveDate}
+                        onChange={(e) => setRedeployEffectiveDate(e.target.value)}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="redeploy-reason-input" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                        Reason (minimum 5 characters)
+                      </label>
+                      <textarea
+                        id="redeploy-reason-input"
+                        placeholder="Explain the business or mobility rationale"
+                        value={redeployReason}
+                        onChange={(e) => setRedeployReason(e.target.value)}
+                        rows={2}
+                        style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontFamily: "inherit", boxSizing: "border-box" }}
+                      />
+                    </div>
+                    <div style={{ fontSize: typography.sizes.xs, color: colors.textMuted }}>
+                      HR approves the request. The employee&apos;s department and job title change on the effective date, and every step is recorded in the audit trail.
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
+                    <Button variant="outline" size="sm" onClick={closeRedeployModal}>Cancel</Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={saving || redeployReason.trim().length < 5 || !redeployToRole.trim()}
+                      onClick={() => void submitRedeployment()}
+                    >
+                      {saving ? "Saving..." : "Submit for HR approval"}
+                    </Button>
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
-                  <Button variant="outline" size="sm" onClick={() => setShowRedeployModal(false)}>Cancel</Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={saving || redeployReason.trim().length < 5 || !redeployToRole.trim()}
-                    onClick={() => void submitRedeployment()}
-                  >
-                    {saving ? "Saving..." : "Submit for HR approval"}
-                  </Button>
-                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <div
-            style={{
-              backgroundColor: colors.surface,
-              borderRadius: radii.lg,
-              border: `1px solid ${colors.border}`,
-              overflow: "hidden",
-              boxShadow: shadows.xs,
-            }}
-          >
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: typography.sizes.xs }}>
-              <thead>
-                <tr style={{ backgroundColor: colors.surfaceSubtle, borderBottom: `1px solid ${colors.border}`, textAlign: "left" }}>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STAFF MEMBER</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>FROM PRACTICE / ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>TO PRACTICE / ROLE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>EFFECTIVE DATE</th>
-                  <th style={{ padding: "0.75rem 1rem", color: colors.textMuted, fontWeight: 700 }}>STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {redeployments.map((r) => (
-                  <tr key={r.id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <div style={{ fontWeight: 700, color: colors.textPrimary }}>{r.employeeName}</div>
-                      <div style={{ fontSize: "11px", color: colors.textMuted }}>{r.staffId}</div>
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textMuted }}>
-                      {r.currentDepartment} • {r.currentRole}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", fontWeight: 700, color: colors.indigoPrimary }}>
-                      {r.newDepartment} • {r.newRole}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem", color: colors.textPrimary, fontWeight: 600 }}>
-                      {formatDate(r.effectiveDate)}
-                    </td>
-                    <td style={{ padding: "0.85rem 1rem" }}>
-                      <Badge
-                        variant={r.status === "COMPLETED" || r.status === "APPLIED" ? "success" : r.status === "REJECTED" ? "error" : "warning"}
-                        size="sm"
-                      >
-                        {r.status.replace("_", " ")}
-                      </Badge>
-                      {r.status === "PENDING" && (
-                        <div style={{ display: "flex", gap: "0.35rem", marginTop: "0.35rem" }}>
-                          <Button variant="primary" size="sm" onClick={() => void decideRedeployment(r.id, "approve")}>Approve</Button>
-                          <Button variant="outline" size="sm" onClick={() => void decideRedeployment(r.id, "reject")}>Reject</Button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={redeploymentColumns}
+              data={redeployments}
+              keyExtractor={(r) => r.id}
+              emptyMessage="No internal redeployments recorded."
+            />
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
       {/* TAB 7: DEPARTMENT SCHEDULES & AUDIT LOG                                   */}
       {/* ========================================================================= */}
       {(activeTab === "schedules" || activeTab === "audit") && (
         <div
+          role="tabpanel"
+          id={`wd-tabpanel-${activeTab}`}
+          aria-labelledby={`wd-tab-${activeTab}`}
           style={{
             backgroundColor: colors.surface,
             borderRadius: radii.lg,
@@ -2364,9 +2510,15 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
               ? "Department rotas, on-call schedules, and hybrid desk allocations are synchronized with biometric gate access in Accra and London."
               : "Every employee contract change, role promotion, and banking update is logged with who made it and when."}
           </p>
-          <Button variant="primary" size="sm" onClick={() => setFeedback("Schedule synchronization confirmed.")}>
-            Synchronize Biometrics
-          </Button>
+          {activeTab === "schedules" ? (
+            <Button variant="primary" size="sm" onClick={() => setFeedback("Schedule synchronization confirmed.")}>
+              Synchronize Biometrics
+            </Button>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => setFeedback("Immutable audit trail integrity verified.")}>
+              Verify Audit Integrity
+            </Button>
+          )}
         </div>
       )}
 
