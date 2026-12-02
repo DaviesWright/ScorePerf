@@ -427,11 +427,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: "nav_projects",
       view: "projects",
-      title: "Client Engagements",
-      subtitle: "Client project portfolio and delivery progress",
+      title: "Project Management",
+      subtitle: "Projects, deliverables, sprints, and Key Result linkage",
       category: "Navigation",
       icon: <Icons.Briefcase size={16} color={colors.textSecondary} />,
-      keywords: ["projects", "clients", "advisory", "engagements", "sprints", "consulting"],
+      keywords: ["projects", "project management", "deliverables", "clients", "client engagements", "sprints"],
       onSelect: () => {
         onSelectView("projects");
         onClose();

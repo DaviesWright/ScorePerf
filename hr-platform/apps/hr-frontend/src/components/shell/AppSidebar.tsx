@@ -235,6 +235,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               icon: Icons.Target,
             },
             {
+              key: "projects" as ModuleViewKey,
+              label: "Project Management",
+              icon: Icons.Briefcase,
+            },
+            {
               key: "skills_marketplace" as ModuleViewKey,
               label: "Skills & Internal Gigs",
               icon: Icons.Compass,
@@ -301,7 +306,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             },
             {
               key: "projects" as ModuleViewKey,
-              label: "Team Analytics & Projects",
+              label: "Project Management",
               icon: Icons.Briefcase,
             },
           ],
@@ -381,7 +386,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           },
           {
             key: "projects" as ModuleViewKey,
-            label: "Client Engagements",
+            label: "Project Management",
             icon: Icons.Briefcase,
           },
         ],
