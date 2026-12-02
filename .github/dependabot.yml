@@ -1,23 +1,10 @@
-# Dependency updates for the ScoReview HR platform (hr-platform/).
 version: 2
 updates:
-  # Django/Horilla pip and its GitHub Actions updates removed 2026-11-21: that stack is frozen
-  # and scheduled for removal by 2026-11-30.
-
-  # ScoReview HR platform (npm workspace). zod is on 4.x with
-  # @hono/zod-validator 0.9.x; zod major bumps are ignored until reviewed by hand.
-  - package-ecosystem: npm
+  - package-ecosystem: "npm"
     directory: "/hr-platform"
-    target-branch: main-custom
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 5
+      interval: "weekly"
+    open-pull-requests-limit: 10
     labels:
-      - dependencies
-    ignore:
-      - dependency-name: "zod"
-        update-types: ["version-update:semver-major"]
-    commit-message:
-      prefix: "chore(deps)"
-      include: scope
+      - "security"
+      - "dependencies"

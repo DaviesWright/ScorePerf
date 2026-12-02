@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Contact — ScoreView</title>
+  <meta name="description" content="Get in touch with the ScoreView team. We're here to answer questions about our performance intelligence platform.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/config.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav" id="nav">
+    <div class="nav-container">
+      <a href="/" class="nav-logo"><span class="nav-logo-icon">◆</span> ScoreView</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <ul class="nav-menu" id="navMenu">
+        <li><a href="/#platform">Platform</a></li>
+        <li><a href="/scoReviewHR.html">ScoReviewHR</a></li>
+        <li><a href="/scoReview.html">ScoReview</a></li>
+        <li><a href="/how-it-works.html">How It Works</a></li>
+        <li><a href="/register.html">Register (ScoReviewHR)</a></li>
+        <li><a href="https://staging.bscscoreview.com/login" target="_blank" rel="noopener">ScoReviewHR Login ↗</a></li>
+        <li><a href="/request-demo.html" class="nav-cta" data-cta="demo">Request Demo</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="container">
+      <h1>Contact Us</h1>
+      <p>Have a question about ScoreView? Want to explore a partnership? We'd love to hear from you.</p>
+    </div>
+  </header>
+
+  <!-- Contact Form -->
+  <section>
+    <div class="container">
+      <div class="form-section">
+        <div class="form-success">Thank you! Your message has been received. We'll get back to you within one business day.</div>
+        <form data-form="contact">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="name">Name *</label>
+              <input type="text" id="name" name="name" required>
+            </div>
+            <div class="form-group">
+              <label for="email">Email *</label>
+              <input type="email" id="email" name="email" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="org">Organization</label>
+            <input type="text" id="org" name="organization">
+          </div>
+          <div class="form-group">
+            <label for="subject">Subject</label>
+            <select id="subject" name="subject">
+              <option value="">Select...</option>
+              <option value="general">General Inquiry</option>
+              <option value="demo">Demo Request</option>
+              <option value="partnership">Partnership</option>
+              <option value="support">Support</option>
+              <option value="press">Press / Media</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="message">Message *</label>
+            <textarea id="message" name="message" required placeholder="How can we help?"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;">Send Message</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Other Ways to Reach Us -->
+  <section style="background: var(--color-bg-alt); border-top: 1px solid var(--color-border);">
+    <div class="container">
+      <h2 class="section-title">Other ways to reach us</h2>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">✉</div>
+          <h3>Email</h3>
+          <p><a href="mailto:hello@bscscoreview.com">hello@bscscoreview.com</a></p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📅</div>
+          <h3>Schedule a Demo</h3>
+          <p><a href="/request-demo.html">Request a personalized walkthrough →</a></p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">💬</div>
+          <h3>Ask Dede</h3>
+          <p>Use the Dede AI assistant in the bottom-right corner for instant answers.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="footer-logo">◆ ScoreView</div>
+          <p class="footer-desc">Performance intelligence and governance platform. Built by PeopleOptix and Senrab ConsulTech.</p>
+        </div>
+        <div class="footer-col">
+          <h5>Platform</h5>
+          <a href="/scoReviewHR.html">ScoReviewHR</a>
+          <a href="/scoReview.html">ScoReview</a>
+          <a href="/how-it-works.html">How It Works</a>
+          <a href="/#platform">Framework</a>
+        </div>
+        <div class="footer-col">
+          <h5>Company</h5>
+          <a href="/contact.html">Contact</a>
+          <a href="/request-demo.html">Request Demo</a>
+          <a href="/privacy.html">Privacy</a>
+          <a href="/security.html">Security</a>
+        </div>
+        <div class="footer-col">
+          <h5>For You</h5>
+          <a href="/#insights">For HR Leaders</a>
+          <a href="/#insights">For Business Leaders</a>
+          <a href="/request-demo.html">Maturity Assessment</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 ScoreView. All rights reserved. Powered by Cloudflare.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Dede AI Assistant -->
+  <div class="dede-widget" id="dedeWidget">
+    <button class="dede-toggle" id="dedeToggle" aria-label="Open Dede AI Assistant">
+      <div class="dede-avatar">D</div>
+    </button>
+    <div class="dede-panel" id="dedePanel">
+      <div class="dede-header">
+        <div class="dede-header-avatar">D</div>
+        <div class="dede-header-info">
+          <div class="dede-header-name">Dede</div>
+          <div class="dede-header-status">AI Assistant · Online</div>
+        </div>
+        <button class="dede-close" id="dedeClose" aria-label="Close">✕</button>
+      </div>
+      <div class="dede-messages" id="dedeMessages">
+        <div class="dede-message dede-message-bot">
+          <div class="dede-message-content">Hi! I'm Dede. How can I help you today? I can answer questions about ScoreView or help you get in touch with the right person.</div>
+        </div>
+      </div>
+      <div class="dede-quick" id="dedeQuick">
+        <button class="dede-quick-btn" data-q="How do I contact support?">How do I contact support?</button>
+        <button class="dede-quick-btn" data-q="How do I request a demo?">How do I request a demo?</button>
+      </div>
+      <div class="dede-input">
+        <input type="text" id="dedeInput" placeholder="Ask Dede anything..." aria-label="Ask Dede">
+        <button id="dedeSend" aria-label="Send">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/dede-assistant.js"></script>
+  <script src="/main.js"></script>
+</body>
+</html>

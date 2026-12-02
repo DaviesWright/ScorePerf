@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScoReview — Appraisal Ingestion & Strategic Alignment | ScoreView</title>
+  <meta name="description" content="ScoReview ingests appraisal PDFs, extracts structured data, and produces six-dimension alignment reports. Map KPIs to objectives, track cascade, and generate decision-ready analytics.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/config.js"></script>
+</head>
+<body>
+  <!-- Navigation -->
+  <nav class="nav" id="nav">
+    <div class="nav-container">
+      <a href="/" class="nav-logo"><span class="nav-logo-icon">◆</span> ScoreView</a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><span></span><span></span><span></span></button>
+      <ul class="nav-menu" id="navMenu">
+        <li><a href="/#platform">Platform</a></li>
+        <li><a href="/scoReviewHR.html">ScoReviewHR</a></li>
+        <li><a href="/scoReview.html" class="active">ScoReview</a></li>
+        <li><a href="/how-it-works.html">How It Works</a></li>
+        <li><a href="/register.html">Register (ScoReviewHR)</a></li>
+        <li><a href="https://staging.bscscoreview.com/login" target="_blank" rel="noopener">ScoReviewHR Login ↗</a></li>
+        <li><a href="/request-demo.html" class="nav-cta" data-cta="demo">Request Demo</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="container">
+      <span class="hero-badge">Post-Appraisal Module</span>
+      <h1>ScoReview</h1>
+      <p>Appraisal Ingestion & Strategic Alignment — ingest completed appraisals, extract structured data, and produce six-dimension alignment reports that turn performance data into action.</p>
+    </div>
+  </header>
+
+  <!-- Overview -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">From completed appraisals to decision-ready intelligence.</h2>
+      <p class="section-subtitle">ScoReview ingests appraisal PDFs, extracts structured data, and produces six-dimension alignment reports. Map KPIs to objectives, track cascade, and generate decision-ready analytics.</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">📄</div>
+          <h3>Batch PDF Ingestion</h3>
+          <p>Upload appraisal PDFs in batches. Structured data is extracted automatically — employee, KPIs, ratings, evidence, and manager comments.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔬</div>
+          <h3>Six-Dimension Analysis</h3>
+          <p>Post-appraisal analysis across six dimensions: rating distribution, self-manager gaps, evidence quality, KPI achievement, outlier detection, and trend analysis.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>Rating Health Checks</h3>
+          <p>Detect leniency, severity, central tendency, and clustering. Flag departments or managers whose distributions warrant calibration.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🗺</div>
+          <h3>KPI-to-Objective Mapping</h3>
+          <p>AI-assisted mapping of KPIs to organizational objectives, with deterministic validation. See what's aligned and what's drifting.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📈</div>
+          <h3>Cascade Visualization</h3>
+          <p>Visualize how company objectives cascade to departments, teams, and individuals. Identify gaps in the chain of alignment.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔧</div>
+          <h3>Corrective Action Tracking</h3>
+          <p>Triggered decision rules generate corrective actions — calibration sessions, target recalibration, training plans — and track them to resolution.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Six Dimensions -->
+  <section style="background: var(--color-bg-alt); border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border);">
+    <div class="container">
+      <h2 class="section-title">The six dimensions of post-appraisal analysis</h2>
+      <p class="section-subtitle">Every completed cycle is analyzed across six dimensions to reveal what the ratings actually say.</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3>1. Rating Distribution</h3>
+          <p>Overall distribution across rating levels, compared against expected benchmarks. Spot skews before they become decisions.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚖</div>
+          <h3>2. Self-Manager Gap</h3>
+          <p>Systematic differences between self-ratings and manager ratings. Large gaps signal calibration issues or misaligned expectations.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📝</div>
+          <h3>3. Evidence Quality</h3>
+          <p>Evidence notes scored for specificity and boilerplate. Weak evidence undermines defensibility — we quantify it.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🎯</div>
+          <h3>4. KPI Achievement</h3>
+          <p>Achievement rates by KPI, department, and perspective. Identify consistent misses and exceptional performers.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔍</div>
+          <h3>5. Outlier Detection</h3>
+          <p>Statistical outlier detection at the manager and department level. Flag anomalies for human review.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📈</div>
+          <h3>6. Trend Analysis</h3>
+          <p>Multi-cycle trends in ratings, achievement, and alignment. See whether performance improves, stagnates, or declines.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Ingestion Workflow -->
+  <section>
+    <div class="container">
+      <h2 class="section-title">From PDF to insight in four steps.</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-number">1</div>
+          <div>
+            <h3>Upload Appraisals</h3>
+            <p>Batch-upload appraisal PDFs. The system parses each document and extracts structured data — employee, KPIs, ratings, evidence, comments.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">2</div>
+          <div>
+            <h3>Validate Extraction</h3>
+            <p>Extracted fields are validated against expected schemas. Unclear values are flagged for review — never silently guessed.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>Analyze & Map</h3>
+            <p>Six-dimension analysis runs automatically. KPIs are mapped to objectives with AI assistance and deterministic validation.</p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-number">4</div>
+          <div>
+            <h3>Report & Act</h3>
+            <p>Decision-ready reports and dashboards are generated. Triggered decision rules create corrective actions with owners and deadlines.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="maturity-cta">
+    <div class="container">
+      <div class="maturity-content">
+        <h2>Turn last cycle's appraisals into this cycle's advantage.</h2>
+        <p>See ScoReview in action — upload a sample batch of appraisals and watch the six-dimension report generate in seconds.</p>
+        <a href="/request-demo.html" class="btn btn-primary" data-cta="demo">Request Demo</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="footer-logo">◆ ScoreView</div>
+          <p class="footer-desc">Performance intelligence and governance platform. Built by PeopleOptix and Senrab ConsulTech.</p>
+        </div>
+        <div class="footer-col">
+          <h5>Platform</h5>
+          <a href="/scoReviewHR.html">ScoReviewHR</a>
+          <a href="/scoReview.html">ScoReview</a>
+          <a href="/how-it-works.html">How It Works</a>
+          <a href="/#platform">Framework</a>
+        </div>
+        <div class="footer-col">
+          <h5>Company</h5>
+          <a href="/contact.html">Contact</a>
+          <a href="/request-demo.html">Request Demo</a>
+          <a href="/privacy.html">Privacy</a>
+          <a href="/security.html">Security</a>
+        </div>
+        <div class="footer-col">
+          <h5>For You</h5>
+          <a href="/#insights">For HR Leaders</a>
+          <a href="/#insights">For Business Leaders</a>
+          <a href="/request-demo.html">Maturity Assessment</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 ScoreView. All rights reserved. Powered by Cloudflare.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Dede AI Assistant -->
+  <div class="dede-widget" id="dedeWidget">
+    <button class="dede-toggle" id="dedeToggle" aria-label="Open Dede AI Assistant">
+      <div class="dede-avatar">D</div>
+    </button>
+    <div class="dede-panel" id="dedePanel">
+      <div class="dede-header">
+        <div class="dede-header-avatar">D</div>
+        <div class="dede-header-info">
+          <div class="dede-header-name">Dede</div>
+          <div class="dede-header-status">AI Assistant · Online</div>
+        </div>
+        <button class="dede-close" id="dedeClose" aria-label="Close">✕</button>
+      </div>
+      <div class="dede-messages" id="dedeMessages">
+        <div class="dede-message dede-message-bot">
+          <div class="dede-message-content">Hi! I'm Dede. I can walk you through ScoReview — PDF ingestion, six-dimension analysis, KPI-to-objective mapping, and corrective action tracking. What would you like to explore?</div>
+        </div>
+      </div>
+      <div class="dede-quick" id="dedeQuick">
+        <button class="dede-quick-btn" data-q="How does PDF ingestion work?">How does PDF ingestion work?</button>
+        <button class="dede-quick-btn" data-q="What are the six dimensions?">What are the six dimensions?</button>
+        <button class="dede-quick-btn" data-q="How does KPI mapping work?">How does KPI mapping work?</button>
+        <button class="dede-quick-btn" data-q="How do I request a demo?">How do I request a demo?</button>
+      </div>
+      <div class="dede-input">
+        <input type="text" id="dedeInput" placeholder="Ask Dede anything..." aria-label="Ask Dede">
+        <button id="dedeSend" aria-label="Send">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/dede-assistant.js"></script>
+  <script src="/main.js"></script>
+</body>
+</html>

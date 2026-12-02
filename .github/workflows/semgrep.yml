@@ -1,0 +1,19 @@
+name: Semgrep SAST
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - "hr-platform/**"
+      - ".github/workflows/semgrep.yml"
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Run Semgrep (OWASP Top Ten)
+        run: semgrep scan --config p/owasp-top-ten --error hr-platform

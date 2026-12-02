@@ -1,0 +1,379 @@
+{
+  "url": "http://localhost:3000/?demo=1",
+  "browser": "Chromium (Playwright)",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "console_errors": [
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop",
+    "%s a style property during rerender (%s) when a conflicting property is set (%s) can lead to styling bugs. To avoid this, don't mix shorthand and non-shorthand properties for the same value; instead, replace the shorthand with separate values. Updating border borderTop"
+  ],
+  "page_errors": [],
+  "failed_requests": [],
+  "views": {
+    "command_centre": {
+      "cards": [
+        {
+          "label": "Active Workforce",
+          "box": {
+            "x": 100,
+            "y": 329.375,
+            "width": 250,
+            "height": 173.765625
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(67, 56, 202)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Appraisal Cycles",
+          "box": {
+            "x": 364.796875,
+            "y": 329.375,
+            "width": 250,
+            "height": 173.765625
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(55, 48, 163)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Pending Leaves",
+          "box": {
+            "x": 629.59375,
+            "y": 329.375,
+            "width": 250,
+            "height": 173.765625
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(180, 83, 9)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Currently On Leave",
+          "box": {
+            "x": 894.390625,
+            "y": 329.375,
+            "width": 250,
+            "height": 173.765625
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(67, 56, 202)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Hardware & Fleet",
+          "box": {
+            "x": 1159.1875,
+            "y": 329.375,
+            "width": 250,
+            "height": 173.765625
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(37, 99, 235)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Open IT Tickets",
+          "box": {
+            "x": 100,
+            "y": 519.140625,
+            "width": 250,
+            "height": 125.578125
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(185, 28, 28)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Client Engagements",
+          "box": {
+            "x": 364.796875,
+            "y": 519.140625,
+            "width": 250,
+            "height": 125.578125
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(4, 120, 87)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        }
+      ],
+      "hover_style": {
+        "bg": "rgb(247, 246, 243)",
+        "shadow": "rgba(28, 27, 25, 0.05) 0px 1px 2px 0px"
+      },
+      "focus_shadow_present": true,
+      "space_no_scroll": true,
+      "space_activated_drilldown": true,
+      "enter_navigated_to_assets": true
+    },
+    "asset_management_selected_hover_bg": "rgb(238, 242, 255)",
+    "asset_management": {
+      "cards": [
+        {
+          "label": "Total Hardware Assets",
+          "box": {
+            "x": 100,
+            "y": 134.96875,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(238, 242, 255)",
+            "borderTopColor": "rgb(55, 48, 163)",
+            "borderColor": "rgb(55, 48, 163)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "true",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Assigned Workstations",
+          "box": {
+            "x": 431,
+            "y": 134.96875,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Depot Buffer",
+          "box": {
+            "x": 762,
+            "y": 134.96875,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Staff With Assets",
+          "box": {
+            "x": 1093,
+            "y": 134.96875,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        }
+      ],
+      "hover_style": {
+        "bg": "rgb(247, 246, 243)",
+        "shadow": "rgba(28, 27, 25, 0.05) 0px 1px 2px 0px"
+      },
+      "focus_shadow_present": true,
+      "tab_reached_depot_buffer": true,
+      "mouse_selected_assigned": true,
+      "space_selected_depot": true,
+      "space_no_scroll": false,
+      "enter_reset_total": true,
+      "row_counts": {
+        "total": 60,
+        "assigned": 57,
+        "depot": 3,
+        "reset": 60
+      }
+    },
+    "disciplinary_management": {
+      "cards": [
+        {
+          "label": "Open Cases",
+          "box": {
+            "x": 100,
+            "y": 179.390625,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "In Investigation",
+          "box": {
+            "x": 431,
+            "y": 179.390625,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Hearings",
+          "box": {
+            "x": 762,
+            "y": 179.390625,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        },
+        {
+          "label": "Closed",
+          "box": {
+            "x": 100,
+            "y": 179.390625,
+            "width": 315,
+            "height": 120.375
+          },
+          "styles": {
+            "backgroundColor": "rgb(255, 255, 255)",
+            "borderTopColor": "rgb(201, 197, 187)",
+            "borderColor": "rgb(228, 225, 218)",
+            "borderRadius": "12px",
+            "padding": "16px 24px",
+            "boxShadow": "rgba(28, 27, 25, 0.04) 0px 1px 1px 0px",
+            "ariaPressed": "false",
+            "tabIndex": "0"
+          }
+        }
+      ],
+      "hover_style": {
+        "bg": "rgb(247, 246, 243)",
+        "shadow": "rgba(28, 27, 25, 0.05) 0px 1px 2px 0px"
+      },
+      "focus_shadow_present": true,
+      "tab_reached_investigation": true,
+      "mouse_selected_open": true,
+      "space_selected_investigation": true,
+      "space_no_scroll": true,
+      "enter_toggled_off": true,
+      "row_counts": {
+        "total": 6,
+        "open": 4,
+        "investigation": 1,
+        "reset": 6
+      }
+    }
+  },
+  "responsive": {
+    "disciplinary_768": true,
+    "disciplinary_375": true,
+    "command_centre_768": true,
+    "command_centre_375": true,
+    "asset_management_768": true,
+    "asset_management_375": true
+  }
+}

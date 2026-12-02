@@ -1,0 +1,75 @@
+name: ZAP Baseline Scan
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - "hr-platform/**"
+      - ".github/workflows/zap-baseline.yml"
+      - ".zap/rules.tsv"
+  schedule:
+    - cron: "0 2 * * 1" # Weekly scan Monday 02:00 UTC
+
+jobs:
+  zap-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: hr-platform/package-lock.json
+
+      - name: Enforce suppression expiry dates
+        run: |
+          python3 - <<'EOF'
+          import datetime, pathlib, sys
+          today = datetime.date.today()
+          expired = []
+          for line_no, raw in enumerate(pathlib.Path(".zap/rules.tsv").read_text().splitlines(), 1):
+              line = raw.strip()
+              if not line or line.startswith("#"):
+                  continue
+              parts = line.split("\t")
+              if len(parts) < 4:
+                  print(f"Invalid .zap/rules.tsv entry at line {line_no}: missing expiry date", file=sys.stderr)
+                  sys.exit(1)
+              expiry = datetime.date.fromisoformat(parts[3].strip())
+              if expiry < today:
+                  expired.append((line_no, parts[0], parts[3]))
+          if expired:
+              for ln, rid, exp in expired:
+                  print(f"Expired ZAP suppression at line {ln}: rule {rid} expired {exp}", file=sys.stderr)
+              sys.exit(1)
+          EOF
+
+      - name: Install dependencies
+        working-directory: hr-platform
+        run: npm ci
+
+      - name: Build and start hr-frontend
+        working-directory: hr-platform/apps/hr-frontend
+        run: |
+          npm run build
+          npx next start -p 3000 &
+          npx wait-on http://localhost:3000 --timeout 120000
+
+      - name: ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: "http://localhost:3000"
+          rules_file_name: ".zap/rules.tsv"
+          cmd_options: "-a"
+          fail_action: true
+          allow_issue_writing: false
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: report_html.html
