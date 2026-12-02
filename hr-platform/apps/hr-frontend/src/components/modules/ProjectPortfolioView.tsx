@@ -280,6 +280,21 @@ export const ProjectPortfolioView: React.FC<ProjectPortfolioViewProps> = ({ init
   });
   const [canManageLinks, setCanManageLinks] = useState(!realSession);
   const [canManageConnector, setCanManageConnector] = useState(!realSession);
+  const [canCreateProject, setCanCreateProject] = useState(!realSession);
+  const [metaDepartments, setMetaDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [metaEmployees, setMetaEmployees] = useState<{ id: number; name: string }[]>([]);
+
+  // Create Project modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [newProjName, setNewProjName] = useState("");
+  const [newProjDesc, setNewProjDesc] = useState("");
+  const [newProjStatus, setNewProjStatus] = useState<ProjectStatus>("on_track");
+  const [newProjOwnerId, setNewProjOwnerId] = useState<string>("");
+  const [newProjDeptId, setNewProjDeptId] = useState<string>("");
+  const [newProjStartDate, setNewProjStartDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [newProjEndDate, setNewProjEndDate] = useState<string>("");
+  const [creatingProject, setCreatingProject] = useState(false);
+  const [createProjError, setCreateProjError] = useState<string | null>(null);
 
   // Filters
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
@@ -301,8 +316,9 @@ export const ProjectPortfolioView: React.FC<ProjectPortfolioViewProps> = ({ init
     setLoading(true);
     const res = await call<{
       projects: DashboardProject[];
+      meta?: { departments: { id: number; name: string }[]; employees: { id: number; name: string }[] };
       connector: ConnectorState;
-      permissions: { canManageLinks: boolean; canManageConnector: boolean };
+      permissions: { canCreateProject?: boolean; canManageLinks: boolean; canManageConnector: boolean };
     }>("GET", "pm/dashboard");
     setLoading(false);
     if (!res.ok) {
@@ -312,8 +328,13 @@ export const ProjectPortfolioView: React.FC<ProjectPortfolioViewProps> = ({ init
     setErrorMsg(null);
     setProjects(res.data.projects);
     setConnector(res.data.connector);
+    setCanCreateProject(Boolean(res.data.permissions.canCreateProject));
     setCanManageLinks(res.data.permissions.canManageLinks);
     setCanManageConnector(res.data.permissions.canManageConnector);
+    if (res.data.meta) {
+      setMetaDepartments(res.data.meta.departments);
+      setMetaEmployees(res.data.meta.employees);
+    }
     if (res.data.projects.length > 0 && !selectedProjectId) {
       setSelectedProjectId(res.data.projects[0].id);
     }
@@ -447,6 +468,100 @@ export const ProjectPortfolioView: React.FC<ProjectPortfolioViewProps> = ({ init
       setFeedback("External project sync completed.");
     }
     void loadDashboard();
+  };
+
+  const resetCreateProjectForm = () => {
+    setNewProjName("");
+    setNewProjDesc("");
+    setNewProjStatus("on_track");
+    setNewProjOwnerId("");
+    setNewProjDeptId("");
+    setNewProjStartDate(new Date().toISOString().slice(0, 10));
+    setNewProjEndDate("");
+    setCreateProjError(null);
+  };
+
+  const closeCreateModal = () => {
+    resetCreateProjectForm();
+    setShowCreateModal(false);
+  };
+
+  useEffect(() => {
+    if (!showCreateModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeCreateModal();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showCreateModal]);
+
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = newProjName.trim();
+    if (trimmedName.length < 2) {
+      setCreateProjError("Project name must be at least 2 characters.");
+      return;
+    }
+    if (newProjStartDate && newProjEndDate && newProjEndDate < newProjStartDate) {
+      setCreateProjError("Target end date cannot be earlier than start date.");
+      return;
+    }
+    setCreateProjError(null);
+
+    if (!realSession) {
+      const nextId = Math.max(0, ...projects.map((p) => p.id)) + 1;
+      const ownerName = newProjOwnerId.trim() || "Paa Kwesi Barnes";
+      const deptName = newProjDeptId.trim() || "Platform Engineering";
+      const created: DashboardProject = {
+        id: nextId,
+        name: trimmedName,
+        description: newProjDesc.trim(),
+        status: newProjStatus,
+        ownerEmployeeId: 1,
+        ownerName,
+        departmentId: 1,
+        departmentName: deptName,
+        sourceSystem: "scoreview",
+        sourceRef: `LOCAL-${nextId}`,
+        startDate: newProjStartDate || null,
+        targetEndDate: newProjEndDate || null,
+        lastSyncedAt: new Date().toISOString(),
+        completionPct: null,
+        totalDeliverables: 0,
+        doneDeliverables: 0,
+        overdueDeliverables: 0,
+        nextDueDeliverable: null,
+        linkedKrCount: 0,
+      };
+      setProjects((prev) => [created, ...prev]);
+      setSelectedProjectId(nextId);
+      setFeedback(`Project "${trimmedName}" created.`);
+      closeCreateModal();
+      return;
+    }
+
+    setCreatingProject(true);
+    const res = await call<{ project: { id: number; name: string } }>("POST", "pm/projects", {
+      name: trimmedName,
+      description: newProjDesc.trim(),
+      status: newProjStatus,
+      ownerEmployeeId: newProjOwnerId ? Number(newProjOwnerId) : null,
+      departmentId: newProjDeptId ? Number(newProjDeptId) : null,
+      startDate: newProjStartDate || null,
+      targetEndDate: newProjEndDate || null,
+    });
+    setCreatingProject(false);
+    if (!res.ok) {
+      setCreateProjError(res.data.error ?? "Could not create project.");
+      return;
+    }
+    setFeedback(`Project "${trimmedName}" created.`);
+    closeCreateModal();
+    await loadDashboard();
   };
 
   const projectColumns: Column<DashboardProject>[] = [
@@ -664,34 +779,219 @@ export const ProjectPortfolioView: React.FC<ProjectPortfolioViewProps> = ({ init
             Read-only project progress synced from {connector.connectorName.toUpperCase()} and linked to Key Results.
           </p>
         </div>
-        <div role="tablist" aria-label="Project Management Views" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-          {tabs.filter((t) => !t.hidden).map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                role="tab"
-                id={`pm-tab-${tab.key}`}
-                aria-selected={active}
-                aria-controls={`pm-tabpanel-${tab.key}`}
-                onClick={() => setActiveTab(tab.key)}
-                style={{
-                  padding: "0.45rem 0.85rem",
-                  borderRadius: radii.md,
-                  border: `1px solid ${active ? colors.indigoPrimary : colors.border}`,
-                  backgroundColor: active ? colors.indigoPrimary : colors.surface,
-                  color: active ? colors.surface : colors.textPrimary,
-                  fontSize: typography.sizes.xs,
-                  fontWeight: typography.weights.semibold,
-                  cursor: "pointer",
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+          <div role="tablist" aria-label="Project Management Views" style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+            {tabs.filter((t) => !t.hidden).map((tab) => {
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  role="tab"
+                  id={`pm-tab-${tab.key}`}
+                  aria-selected={active}
+                  aria-controls={`pm-tabpanel-${tab.key}`}
+                  onClick={() => setActiveTab(tab.key)}
+                  style={{
+                    padding: "0.45rem 0.85rem",
+                    borderRadius: radii.md,
+                    border: `1px solid ${active ? colors.indigoPrimary : colors.border}`,
+                    backgroundColor: active ? colors.indigoPrimary : colors.surface,
+                    color: active ? colors.surface : colors.textPrimary,
+                    fontSize: typography.sizes.xs,
+                    fontWeight: typography.weights.semibold,
+                    cursor: "pointer",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          {canCreateProject && (
+            <Button variant="primary" size="sm" onClick={() => setShowCreateModal(true)}>
+              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                <Icons.Plus size={14} aria-hidden="true" />
+                <span>New Project</span>
+              </span>
+            </Button>
+          )}
         </div>
       </div>
+
+      {showCreateModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-project-modal-title"
+          onClick={closeCreateModal}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
+            zIndex: 1000,
+          }}
+        >
+          <form
+            onSubmit={(e) => void handleCreateProject(e)}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: radii.lg,
+              border: `1px solid ${colors.border}`,
+              padding: "1.25rem",
+              width: "100%",
+              maxWidth: 500,
+              boxShadow: shadows.lg,
+              display: "grid",
+              gap: "0.75rem",
+            }}
+          >
+            <h3 id="create-project-modal-title" style={{ margin: 0, fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
+              Create New Project
+            </h3>
+            {createProjError && (
+              <div role="alert" style={{ padding: "0.5rem 0.75rem", borderRadius: radii.md, border: `1px solid ${colors.errorBorder}`, backgroundColor: colors.errorBg, color: colors.error, fontSize: typography.sizes.xs }}>
+                {createProjError}
+              </div>
+            )}
+            <div>
+              <label htmlFor="pm-new-name" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                Project Name *
+              </label>
+              <input
+                id="pm-new-name"
+                type="text"
+                required
+                autoFocus
+                placeholder="e.g. Cloud Security Hardening"
+                value={newProjName}
+                onChange={(e) => setNewProjName(e.target.value)}
+                style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm, boxSizing: "border-box" }}
+              />
+            </div>
+            <div>
+              <label htmlFor="pm-new-desc" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                Description & Objectives
+              </label>
+              <textarea
+                id="pm-new-desc"
+                rows={2}
+                placeholder="Scope, goals, and key deliverables"
+                value={newProjDesc}
+                onChange={(e) => setNewProjDesc(e.target.value)}
+                style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.sm, fontFamily: "inherit", boxSizing: "border-box" }}
+              />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
+              <div>
+                <label htmlFor="pm-new-status" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                  Status
+                </label>
+                <select
+                  id="pm-new-status"
+                  value={newProjStatus}
+                  onChange={(e) => setNewProjStatus(e.target.value as ProjectStatus)}
+                  style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs }}
+                >
+                  <option value="not_started">Not Started</option>
+                  <option value="on_track">On Track</option>
+                  <option value="at_risk">At Risk</option>
+                  <option value="off_track">Off Track</option>
+                  <option value="complete">Complete</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="pm-new-dept" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                  Department
+                </label>
+                {realSession ? (
+                  <select
+                    id="pm-new-dept"
+                    value={newProjDeptId}
+                    onChange={(e) => setNewProjDeptId(e.target.value)}
+                    style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs }}
+                  >
+                    <option value="">Unassigned</option>
+                    {metaDepartments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
+                ) : (
+                  <select
+                    id="pm-new-dept"
+                    value={newProjDeptId}
+                    onChange={(e) => setNewProjDeptId(e.target.value)}
+                    style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs }}
+                  >
+                    <option value="">Platform Engineering</option>
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                )}
+              </div>
+            </div>
+            <div>
+              <label htmlFor="pm-new-owner" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                Project Owner
+              </label>
+              {realSession ? (
+                <select
+                  id="pm-new-owner"
+                  value={newProjOwnerId}
+                  onChange={(e) => setNewProjOwnerId(e.target.value)}
+                  style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs }}
+                >
+                  <option value="">Current User (Default)</option>
+                  {metaEmployees.map((emp) => <option key={emp.id} value={emp.id}>{emp.name}</option>)}
+                </select>
+              ) : (
+                <select
+                  id="pm-new-owner"
+                  value={newProjOwnerId}
+                  onChange={(e) => setNewProjOwnerId(e.target.value)}
+                  style={{ width: "100%", padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs }}
+                >
+                  <option value="">Paa Kwesi Barnes</option>
+                  {owners.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              )}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}>
+              <div>
+                <label htmlFor="pm-new-start" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                  Start Date
+                </label>
+                <input
+                  id="pm-new-start"
+                  type="date"
+                  value={newProjStartDate}
+                  onChange={(e) => setNewProjStartDate(e.target.value)}
+                  style={{ width: "100%", padding: "0.45rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs, boxSizing: "border-box" }}
+                />
+              </div>
+              <div>
+                <label htmlFor="pm-new-end" style={{ display: "block", fontSize: typography.sizes.xs, fontWeight: typography.weights.semibold, color: colors.textSecondary, marginBottom: "0.25rem" }}>
+                  Target End Date
+                </label>
+                <input
+                  id="pm-new-end"
+                  type="date"
+                  value={newProjEndDate}
+                  onChange={(e) => setNewProjEndDate(e.target.value)}
+                  style={{ width: "100%", padding: "0.45rem", borderRadius: radii.md, border: `1px solid ${colors.border}`, fontSize: typography.sizes.xs, boxSizing: "border-box" }}
+                />
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.25rem" }}>
+              <Button type="button" variant="outline" size="sm" onClick={closeCreateModal}>Cancel</Button>
+              <Button type="submit" variant="primary" size="sm" disabled={creatingProject || newProjName.trim().length < 2}>
+                {creatingProject ? "Creating..." : "Create Project"}
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* TAB 1: EXECUTIVE PORTFOLIO */}
       {activeTab === "executive" && (

@@ -90,6 +90,16 @@ const goalLinkSchema = z.object({
   contributionWeight: z.number().min(0).max(100).nullable().optional(),
 });
 
+const createProjectSchema = z.object({
+  name: z.string().trim().min(2).max(255),
+  description: z.string().trim().max(2000).default(""),
+  status: z.enum(["not_started", "on_track", "at_risk", "off_track", "complete"]).default("on_track"),
+  ownerEmployeeId: z.number().int().positive().nullable().optional(),
+  departmentId: z.number().int().positive().nullable().optional(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  targetEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
 export function createProjectDashboardRoutes(getSql: (env: Env) => any) {
   const app = new Hono<{ Bindings: Env; Variables: { tenant: TenantContext } }>();
 
@@ -271,6 +281,14 @@ export function createProjectDashboardRoutes(getSql: (env: Env) => any) {
     const intervalHours = cfg?.sync_interval_hours ? Number(cfg.sync_interval_hours) : 6;
     const lastSyncStatus = cfg?.last_sync_status ? String(cfg.last_sync_status) : "never";
 
+    const canCreateProject = isExecutiveRole(tenant.role) || tenant.role === "line_manager";
+    const metaDepartments: Record<string, any>[] = canCreateProject
+      ? await sql`SELECT id, name FROM departments WHERE company_id = ${tenant.companyId} ORDER BY name ASC`
+      : [];
+    const metaEmployees: Record<string, any>[] = canCreateProject
+      ? await sql`SELECT id, first_name, last_name FROM employees WHERE company_id = ${tenant.companyId} AND is_active = TRUE ORDER BY first_name ASC, last_name ASC`
+      : [];
+
     return c.json({
       summary: {
         totalProjects: projects.length,
@@ -279,6 +297,10 @@ export function createProjectDashboardRoutes(getSql: (env: Env) => any) {
         overdueDeliverables: totalOverdue,
       },
       projects,
+      meta: {
+        departments: metaDepartments.map((d) => ({ id: Number(d.id), name: String(d.name) })),
+        employees: metaEmployees.map((e) => ({ id: Number(e.id), name: `${e.first_name} ${e.last_name}` })),
+      },
       connector: {
         connectorName: cfg?.connector_name ? String(cfg.connector_name) : "jira",
         syncIntervalHours: intervalHours,
@@ -291,10 +313,36 @@ export function createProjectDashboardRoutes(getSql: (env: Env) => any) {
       },
       permissions: {
         canViewAll,
+        canCreateProject,
         canManageLinks: isHr,
         canManageConnector: isHr,
       },
     });
+  });
+
+  // ── 1b. In-App Project Creation (HR / Executive / Line Manager) ──────────────
+  app.post("/api/v1/pm/projects", zValidator("json", createProjectSchema), async (c) => {
+    const tenant = c.get("tenant");
+    if (!isExecutiveRole(tenant.role) && tenant.role !== "line_manager") {
+      return c.json({ error: "Only managers, executives, or HR can create projects." }, 403);
+    }
+    const body = c.req.valid("json");
+    const sql = getSql(c.env);
+    const ownerId = body.ownerEmployeeId ?? tenant.userId;
+
+    const inserted: Record<string, any>[] = await sql`
+      INSERT INTO projects (
+        company_id, name, description, status, owner_employee_id, department_id,
+        source_system, source_ref, start_date, target_end_date, is_archived
+      )
+      VALUES (
+        ${tenant.companyId}, ${body.name}, ${body.description}, ${body.status},
+        ${ownerId}, ${body.departmentId ?? null},
+        'scoreview', ${"LOCAL-" + Date.now()}, ${body.startDate ?? null}, ${body.targetEndDate ?? null}, FALSE
+      )
+      RETURNING id, name, description, status, owner_employee_id, department_id, source_system, source_ref, start_date, target_end_date
+    `;
+    return c.json({ project: inserted[0] }, 201);
   });
 
   // ── 2. Project Detail (Deliverables + Sprints + Allocations + Sync Time) ─────
