@@ -104,6 +104,78 @@ interface ApiSquad {
   members: { id: number; name: string; jobTitle: string; department: string | null }[];
 }
 
+type SquadMemberRecord = ApiSquad["members"][number];
+
+const DEMO_SQUADS: EmployeeGroupSquad[] = [
+  {
+    id: 1,
+    name: "Hyperdrive Edge Performance Squad",
+    type: "AGILE_SQUAD",
+    leadName: "Philip Aryee",
+    memberCount: 7,
+    currentMission: "Zero-latency database connection pooling for multi-region African queries.",
+    activeSprint: "Sprint 42 (London & Accra edge)",
+  },
+  {
+    id: 2,
+    name: "West Africa Talent Onboarding Taskforce",
+    type: "CROSS_FUNCTIONAL",
+    leadName: "Benedicta Agbesi",
+    memberCount: 1,
+    currentMission: "Day -14 automated zero-touch contract generation & Ghana Card KYC.",
+    activeSprint: "H2 Ramp-up Sprint",
+  },
+  {
+    id: 3,
+    name: "Corporate Information Security Committee (ISO 27001)",
+    type: "COMMITTEE",
+    leadName: "Paa Kwesi Barnes",
+    memberCount: 1,
+    currentMission: "Annex A 93/93 control enforcement, zero-trust hardware fleet provisioning.",
+    activeSprint: "Quarterly Audit",
+  },
+  {
+    id: 4,
+    name: "Customer Success & Service Quality Guild",
+    type: "CROSS_FUNCTIONAL",
+    leadName: "Doreen Wesley",
+    memberCount: 3,
+    currentMission: "Sub-4 minute first touch ticket resolution across enterprise clients.",
+    activeSprint: "NPS Growth Cycle",
+  },
+];
+
+// Explicit employee IDs from SEEDED_EMPLOYEES where membership is established;
+// squads without explicit seed members list only their confirmed lead ID.
+const DEMO_SQUAD_MEMBER_IDS: Record<number, number[]> = {
+  1: [5, 2, 23, 24, 25, 26, 31],
+  2: [2],
+  3: [1],
+  4: [16, 10, 53],
+};
+
+function buildDemoSquadMembers(
+  employees: EmployeeRecord[],
+  memberIds: number[],
+  squadId: number,
+  leadName: string,
+): SquadMemberRecord[] {
+  const uniqueIds = Array.from(new Set(memberIds));
+  const resolved = uniqueIds
+    .map((id) => employees.find((e) => e.id === id))
+    .filter((e): e is EmployeeRecord => Boolean(e))
+    .map((e) => ({
+      id: e.id,
+      name: `${e.first_name} ${e.last_name}`,
+      jobTitle: e.role,
+      department: e.department_name ?? null,
+    }));
+  if (resolved.length > 0) return resolved;
+  return leadName && leadName !== "No lead set"
+    ? [{ id: -squadId, name: leadName, jobTitle: "Squad lead", department: null }]
+    : [];
+}
+
 interface ApiRedeployment {
   id: number;
   employeeId: number;
@@ -166,15 +238,33 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [newContractType, setNewContractType] = useState("Permanent");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Signed in: squads and redeployments are loaded from and saved to the API (with an audit trail).
+  // Demo persona picker: the sample data below is used and nothing is saved, which the screen says.
+  const realSession = useRealSession();
+
   // P1.3: Form New Squad & Squad Member Visibility State
   const [showFormSquadModal, setShowFormSquadModal] = useState(false);
   const [newSquadName, setNewSquadName] = useState("");
-  const [newSquadLead, setNewSquadLead] = useState("");
   const [newSquadMission, setNewSquadMission] = useState("");
-  const [newSquadSprint, setNewSquadSprint] = useState("Sprint 43");
+  const [newSquadSprint, setNewSquadSprint] = useState("");
   const [newSquadMemberIds, setNewSquadMemberIds] = useState<number[]>([]);
   const [expandedSquadId, setExpandedSquadId] = useState<number | null>(1);
-  const [squadMembersMap, setSquadMembersMap] = useState<Record<number, string[]>>({});
+  const [squadMembersMap, setSquadMembersMap] = useState<Record<number, SquadMemberRecord[]>>(() =>
+    realSession
+      ? {}
+      : Object.fromEntries(
+          DEMO_SQUADS.map((s) => [
+            s.id,
+            buildDemoSquadMembers(employees, DEMO_SQUAD_MEMBER_IDS[s.id] ?? [], s.id, s.leadName),
+          ]),
+        ),
+  );
+  const [squadsLoading, setSquadsLoading] = useState<boolean>(realSession);
+  const [squadsError, setSquadsError] = useState<string | null>(null);
+  const [squadSaveError, setSquadSaveError] = useState<string | null>(null);
+  const formSquadTriggerWrapRef = React.useRef<HTMLSpanElement | null>(null);
+  const squadNameInputRef = React.useRef<HTMLInputElement | null>(null);
+  const squadModalRef = React.useRef<HTMLDivElement | null>(null);
 
   // P1.3: Initiate Redeployment Modal State
   const [showRedeployModal, setShowRedeployModal] = useState(false);
@@ -185,9 +275,6 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [redeployReason, setRedeployReason] = useState("");
   const [redeployToDeptId, setRedeployToDeptId] = useState<number | "">("");
 
-  // Signed in: squads and redeployments are loaded from and saved to the API (with an audit trail).
-  // Demo persona picker: the sample data below is used and nothing is saved, which the screen says.
-  const realSession = useRealSession();
   const [apiError, setApiError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [apiDepartments, setApiDepartments] = useState<{ id: number; name: string }[]>([]);
@@ -196,44 +283,7 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
   const [newSquadLeadId, setNewSquadLeadId] = useState<number | "">("");
 
   // Employee Groups & Squads State
-  const [squads, setSquads] = useState<EmployeeGroupSquad[]>([
-    {
-      id: 1,
-      name: "Hyperdrive Edge Performance Squad",
-      type: "AGILE_SQUAD",
-      leadName: "Philip Aryee",
-      memberCount: 6,
-      currentMission: "Zero-latency database connection pooling for multi-region African queries.",
-      activeSprint: "Sprint 42 (London & Accra edge)",
-    },
-    {
-      id: 2,
-      name: "West Africa Talent Onboarding Taskforce",
-      type: "CROSS_FUNCTIONAL",
-      leadName: "Benedicta Agbesi",
-      memberCount: 5,
-      currentMission: "Day -14 automated zero-touch contract generation & Ghana Card KYC.",
-      activeSprint: "H2 Ramp-up Sprint",
-    },
-    {
-      id: 3,
-      name: "Corporate Information Security Committee (ISO 27001)",
-      type: "COMMITTEE",
-      leadName: "Paa Kwesi Barnes",
-      memberCount: 8,
-      currentMission: "Annex A 93/93 control enforcement, zero-trust hardware fleet provisioning.",
-      activeSprint: "Quarterly Audit",
-    },
-    {
-      id: 4,
-      name: "Customer Success & Service Quality Guild",
-      type: "CROSS_FUNCTIONAL",
-      leadName: "Doreen Wesley",
-      memberCount: 9,
-      currentMission: "Sub-4 minute first touch ticket resolution across enterprise clients.",
-      activeSprint: "NPS Growth Cycle",
-    },
-  ]);
+  const [squads, setSquads] = useState<EmployeeGroupSquad[]>(() => (realSession ? [] : DEMO_SQUADS));
 
   // Employment Contracts State
   const [contracts, setContracts] = useState<ContractRecord[]>([
@@ -354,15 +404,22 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
 
   // Map employee ID to asset
   useEffect(() => {
-    if (!realSession) return;
+    if (!realSession) {
+      setSquads(DEMO_SQUADS);
+      setSquadsLoading(false);
+      setSquadsError(null);
+      return;
+    }
     let cancelled = false;
+    setSquadsLoading(true);
+    setSquadsError(null);
     Promise.all([
       call<{ results: ApiSquad[] }>("GET", "squads"),
       call<{ results: ApiRedeployment[] }>("GET", "redeployments"),
       call<{ results: { id: number; name: string }[] }>("GET", "departments"),
     ]).then(([sq, rd, dp]) => {
       if (cancelled) return;
-      if (!sq.ok || !rd.ok) setApiError(sq.data.error ?? rd.data.error ?? "Could not load squads and redeployments.");
+      if (!rd.ok) setApiError(rd.data.error ?? "Could not load redeployments.");
       if (sq.ok) {
         const list = sq.data.results ?? [];
         setSquads(
@@ -376,7 +433,12 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
             activeSprint: x.activeFocus,
           })),
         );
-        setSquadMembersMap(Object.fromEntries(list.map((x) => [x.id, x.members.map((m) => m.name)])));
+        setSquadMembersMap(Object.fromEntries(list.map((x) => [x.id, x.members ?? []])));
+        setSquadsError(null);
+      } else {
+        setSquads([]);
+        setSquadMembersMap({});
+        setSquadsError(sq.data.error ?? "Could not load squads.");
       }
       if (rd.ok) {
         setRedeployments(
@@ -397,19 +459,94 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
         );
       }
       if (dp.ok) setApiDepartments(dp.data.results ?? []);
+      setSquadsLoading(false);
+    }).catch((err) => {
+      if (cancelled) return;
+      setSquads([]);
+      setSquadMembersMap({});
+      setSquadsError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not load squads. Check your connection and try again.",
+      );
+      setSquadsLoading(false);
     });
     return () => {
       cancelled = true;
     };
   }, [realSession, reloadKey]);
 
+  const resetSquadModalForm = React.useCallback(() => {
+    setNewSquadName("");
+    setNewSquadLeadId("");
+    setNewSquadMission("");
+    setNewSquadSprint("");
+    setNewSquadMemberIds([]);
+    setMemberFilter("");
+    setSquadSaveError(null);
+  }, []);
+
+  const closeSquadModal = React.useCallback(() => {
+    resetSquadModalForm();
+    setShowFormSquadModal(false);
+    requestAnimationFrame(() => {
+      formSquadTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
+  }, [resetSquadModalForm]);
+
+  useEffect(() => {
+    if (!showFormSquadModal) return;
+    const focusTimer = requestAnimationFrame(() => {
+      squadNameInputRef.current?.focus();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSquadModal();
+        return;
+      }
+      if (e.key === "Tab" && squadModalRef.current) {
+        const focusable = Array.from(
+          squadModalRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((el) => el.offsetParent !== null);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      cancelAnimationFrame(focusTimer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showFormSquadModal, closeSquadModal]);
+
   const createSquad = async () => {
     const memberIds = newSquadMemberIds;
+    setSquadSaveError(null);
     if (!realSession) {
       const nextId = Math.max(0, ...squads.map((s) => s.id)) + 1;
-      const pickedNames = employees.filter((e) => memberIds.includes(e.id)).map((e) => `${e.first_name} ${e.last_name}`);
       const leadEmp = employees.find((e) => e.id === newSquadLeadId);
-      const lead = leadEmp ? `${leadEmp.first_name} ${leadEmp.last_name}` : newSquadLead.trim() || pickedNames[0] || "No lead set";
+      const wantedIds = Array.from(new Set([...memberIds, ...(leadEmp ? [leadEmp.id] : [])]));
+      const pickedMembers: SquadMemberRecord[] = wantedIds
+        .map((id) => employees.find((e) => e.id === id))
+        .filter((e): e is EmployeeRecord => Boolean(e))
+        .map((e) => ({
+          id: e.id,
+          name: `${e.first_name} ${e.last_name}`,
+          jobTitle: e.role,
+          department: e.department_name ?? null,
+        }));
+      const lead = leadEmp ? `${leadEmp.first_name} ${leadEmp.last_name}` : "No lead set";
       setSquads((prev) => [
         ...prev,
         {
@@ -417,12 +554,12 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
           name: newSquadName.trim(),
           type: "CROSS_FUNCTIONAL",
           leadName: lead,
-          memberCount: Math.max(1, pickedNames.length),
+          memberCount: pickedMembers.length,
           currentMission: newSquadMission.trim() || "Cross-functional delivery squad.",
-          activeSprint: newSquadSprint,
+          activeSprint: newSquadSprint.trim(),
         },
       ]);
-      setSquadMembersMap((prev) => ({ ...prev, [nextId]: pickedNames.length > 0 ? pickedNames : [lead] }));
+      setSquadMembersMap((prev) => ({ ...prev, [nextId]: pickedMembers }));
       setExpandedSquadId(nextId);
     } else {
       setSaving(true);
@@ -435,20 +572,18 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       });
       setSaving(false);
       if (!res.ok) {
-        setApiError(res.data.error ?? "The squad could not be saved.");
+        setSquadSaveError(res.data.error ?? "The squad could not be saved.");
         return;
       }
-      setApiError(null);
+      setSquadSaveError(null);
       setExpandedSquadId(res.data.squad?.id ?? null);
       setReloadKey((k) => k + 1);
     }
-    setNewSquadName("");
-    setNewSquadLead("");
-    setNewSquadLeadId("");
-    setNewSquadMission("");
-    setNewSquadMemberIds([]);
-    setMemberFilter("");
+    resetSquadModalForm();
     setShowFormSquadModal(false);
+    requestAnimationFrame(() => {
+      formSquadTriggerWrapRef.current?.querySelector("button")?.focus();
+    });
   };
 
   const submitRedeployment = async () => {
@@ -1259,9 +1394,9 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       })()}
 
       {/* ========================================================================= */}
-      {/* TAB 3: EMPLOYEE GROUPS / SQUADS (Screenshot item 2b)                      */}
+      {/* TAB 3: EMPLOYEE GROUPS / SQUADS                                           */}
       {/* ========================================================================= */}
-      {(activeTab === "squads" || activeTab === "redeployment") && (apiError || !realSession) && (
+      {activeTab === "redeployment" && (apiError || !realSession) && (
         <div
           role={apiError ? "alert" : "note"}
           style={{
@@ -1279,93 +1414,275 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
       )}
 
       {activeTab === "squads" && (
-        <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
-            <div>
-              <h2 style={{ fontSize: typography.sizes.lg, fontWeight: 800, color: colors.indigoPrimary, margin: 0 }}>
-                Employee Groups & Cross-Functional Squads
-              </h2>
-              <p style={{ fontSize: typography.sizes.xs, color: colors.textSecondary, margin: "0.25rem 0 0 0" }}>
-                Agile delivery squads, practice chapters, and statutory governance committees across the enterprise.
-              </p>
+        <div role="tabpanel" id="wd-tabpanel-squads" aria-labelledby="wd-tab-squads">
+          {!realSession && (
+            <div
+              role="note"
+              style={{
+                marginBottom: space[4],
+                padding: `${space[2]} ${space[3]}`,
+                borderRadius: radii.md,
+                border: `1px solid ${colors.border}`,
+                backgroundColor: colors.surfaceSubtle,
+                color: colors.textSecondary,
+                fontSize: typography.sizes.xs,
+              }}
+            >
+              Demo data: changes here are not saved. Sign in to save squads and redeployments.
             </div>
-            <Button variant="primary" size="sm" onClick={() => setShowFormSquadModal(true)}>
-              <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                <Icons.Plus size={14} />
-                <span>Form New Squad</span>
-              </span>
-            </Button>
+          )}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: space[3],
+              marginBottom: space[5],
+            }}
+          >
+            <h2
+              style={{
+                fontSize: typography.sizes.lg,
+                fontWeight: typography.weights.bold,
+                color: colors.textPrimary,
+                margin: 0,
+              }}
+            >
+              Squads
+            </h2>
+            <span ref={formSquadTriggerWrapRef}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setSquadSaveError(null);
+                  setShowFormSquadModal(true);
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <Icons.Plus size={14} aria-hidden="true" />
+                  <span>Form New Squad</span>
+                </span>
+              </Button>
+            </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.25rem" }}>
-            {squads.map((squad) => {
-              const matchedMembers =
-                squadMembersMap[squad.id] ??
-                employees
-                  .filter((e) => (e.team_name || "").toLowerCase() === squad.name.toLowerCase())
-                  .map((e) => `${e.first_name} ${e.last_name}`);
-              const isExpanded = expandedSquadId === squad.id;
-              return (
-                <div
-                  key={squad.id}
-                  style={{
-                    backgroundColor: colors.surface,
-                    borderRadius: radii.lg,
-                    border: `1px solid ${colors.border}`,
-                    padding: "1.25rem",
-                    boxShadow: shadows.xs,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.5rem" }}>
-                    <h3 style={{ margin: 0, fontSize: typography.sizes.sm, fontWeight: 700, color: colors.textPrimary }}>
-                      {squad.name}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setExpandedSquadId(isExpanded ? null : squad.id)}
+          {realSession && squadsLoading ? (
+            <div
+              role="status"
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.border}`,
+                padding: space[6],
+                textAlign: "center",
+                color: colors.textSecondary,
+                fontSize: typography.sizes.sm,
+                boxShadow: shadows.xs,
+              }}
+            >
+              Loading squads…
+            </div>
+          ) : realSession && squadsError ? (
+            <div
+              role="alert"
+              style={{
+                backgroundColor: colors.errorBg,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.errorBorder}`,
+                padding: space[5],
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: space[3],
+                color: colors.error,
+                fontSize: typography.sizes.sm,
+              }}
+            >
+              <span>{squadsError}</span>
+              <Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
+                Retry
+              </Button>
+            </div>
+          ) : squads.length === 0 ? (
+            <div
+              style={{
+                backgroundColor: colors.surface,
+                borderRadius: radii.lg,
+                border: `1px solid ${colors.border}`,
+                padding: space[6],
+                textAlign: "center",
+                boxShadow: shadows.xs,
+              }}
+            >
+              <p style={{ margin: `0 0 ${space[3]} 0`, fontSize: typography.sizes.sm, color: colors.textSecondary }}>
+                No squads have been formed yet.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSquadSaveError(null);
+                  setShowFormSquadModal(true);
+                }}
+              >
+                Form New Squad
+              </Button>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))",
+                gap: space[4],
+              }}
+            >
+              {squads.map((squad) => {
+                const membersForDisplay: SquadMemberRecord[] =
+                  squadMembersMap[squad.id] ??
+                  (squad.leadName && squad.leadName !== "No lead set"
+                    ? [{ id: -squad.id, name: squad.leadName, jobTitle: "Squad lead", department: null }]
+                    : []);
+                const displayCount = membersForDisplay.length;
+                const isExpanded = expandedSquadId === squad.id;
+                const panelId = `wd-squad-members-${squad.id}`;
+                const toggleKey = `squad-toggle-${squad.id}`;
+
+                return (
+                  <div
+                    key={squad.id}
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderRadius: radii.lg,
+                      border: `1px solid ${colors.border}`,
+                      borderTop: `3px solid ${colors.indigoAccent}`,
+                      padding: space[5],
+                      boxShadow: shadows.xs,
+                      minWidth: 0,
+                    }}
+                  >
+                    <div
                       style={{
-                        background: "none",
-                        border: "none",
-                        padding: 0,
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        color: colors.indigoAction,
-                        cursor: "pointer",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        flexWrap: "wrap",
+                        gap: space[2],
+                        marginBottom: space[2],
                       }}
                     >
-                      {isExpanded ? "Hide members ▲" : `View members (${matchedMembers.length || squad.memberCount}) ▼`}
-                    </button>
-                  </div>
-                  <div style={{ fontSize: "11px", color: colors.textMuted, marginBottom: "0.75rem" }}>
-                    Lead: <strong>{squad.leadName}</strong> • {matchedMembers.length || squad.memberCount} Team Members
-                  </div>
-                  <p style={{ margin: "0 0 0.75rem 0", fontSize: typography.sizes.xs, color: colors.textSecondary, lineHeight: 1.4 }}>
-                    {squad.currentMission}
-                  </p>
-                  <div style={{ fontSize: "11px", color: colors.brandBlue, fontWeight: 600 }}>
-                    Active Focus: {squad.activeSprint}
-                  </div>
-                  {isExpanded && (
-                    <div style={{ marginTop: "0.75rem", paddingTop: "0.65rem", borderTop: `1px solid ${colors.borderSubtle}` }}>
-                      <div style={{ fontSize: "11px", fontWeight: 700, color: colors.textMuted, marginBottom: "0.35rem" }}>
-                        Squad Members (visible to squad):
-                      </div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
-                        {(matchedMembers.length > 0 ? matchedMembers : [squad.leadName]).map((m) => (
-                          <Badge key={m} variant="info" size="sm">{m}</Badge>
-                        ))}
-                      </div>
+                      <h3
+                        style={{
+                          margin: 0,
+                          fontSize: typography.sizes.base,
+                          fontWeight: typography.weights.bold,
+                          color: colors.textPrimary,
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {squad.name}
+                      </h3>
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        aria-controls={panelId}
+                        onClick={() => setExpandedSquadId(isExpanded ? null : squad.id)}
+                        onFocus={() => setFocusedControl(toggleKey)}
+                        onBlur={() => setFocusedControl(null)}
+                        style={{
+                          background: "none",
+                          border: "none",
+                          padding: "2px 4px",
+                          borderRadius: radii.sm,
+                          fontSize: typography.sizes.xs,
+                          fontWeight: typography.weights.semibold,
+                          color: colors.indigoAction,
+                          cursor: "pointer",
+                          outline: "none",
+                          boxShadow: focusedControl === toggleKey ? focusRing : "none",
+                          whiteSpace: "nowrap",
+                          ...typography.tabularNums,
+                        }}
+                      >
+                        {isExpanded ? `Hide members (${displayCount}) ▲` : `View members (${displayCount}) ▼`}
+                      </button>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+
+                    <div
+                      style={{
+                        fontSize: typography.sizes.xs,
+                        color: colors.textMuted,
+                        marginBottom: space[3],
+                        ...typography.tabularNums,
+                      }}
+                    >
+                      Lead: <strong style={{ color: colors.textPrimary }}>{squad.leadName}</strong> ·{" "}
+                      {displayCount} {displayCount === 1 ? "Member" : "Members"}
+                    </div>
+
+                    <p
+                      style={{
+                        margin: `0 0 ${space[3]} 0`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textSecondary,
+                        lineHeight: 1.5,
+                      }}
+                    >
+                      {squad.currentMission}
+                    </p>
+
+                    <div
+                      style={{
+                        fontSize: typography.sizes.xs,
+                        color: colors.indigoPrimary,
+                        fontWeight: typography.weights.semibold,
+                      }}
+                    >
+                      Active Focus: {squad.activeSprint || "Not specified"}
+                    </div>
+
+                    {isExpanded && (
+                      <div
+                        id={panelId}
+                        style={{
+                          marginTop: space[3],
+                          paddingTop: space[3],
+                          borderTop: `1px solid ${colors.borderSubtle}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: typography.sizes.xs,
+                            fontWeight: typography.weights.semibold,
+                            color: colors.textMuted,
+                            marginBottom: space[2],
+                          }}
+                        >
+                          Squad Members ({displayCount})
+                        </div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}>
+                          {membersForDisplay.map((m) => (
+                            <Badge key={m.id} variant="info" size="sm">
+                              {m.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {showFormSquadModal && (
             <div
               role="dialog"
               aria-modal="true"
+              aria-labelledby="wd-form-squad-title"
               style={{
                 position: "fixed",
                 inset: 0,
@@ -1373,84 +1690,313 @@ export const WorkforceDirectoryView: React.FC<WorkforceDirectoryViewProps> = ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "1rem",
+                padding: space[4],
                 zIndex: 1000,
               }}
-              onClick={() => setShowFormSquadModal(false)}
+              onClick={closeSquadModal}
             >
               <div
+                ref={squadModalRef}
                 style={{
                   backgroundColor: colors.surface,
                   borderRadius: radii.lg,
                   border: `1px solid ${colors.border}`,
-                  padding: "1.25rem",
+                  padding: space[5],
                   width: "100%",
                   maxWidth: 520,
+                  maxHeight: "90vh",
+                  overflowY: "auto",
+                  boxShadow: shadows.lg,
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <h3 style={{ margin: "0 0 0.75rem", fontSize: typography.sizes.lg, color: colors.indigoPrimary }}>
-                  Form New Squad
-                </h3>
-                <div style={{ display: "grid", gap: "0.65rem", fontSize: 13 }}>
-                  <input
-                    type="text"
-                    placeholder="Squad name (e.g., AI Analytics Guild)"
-                    value={newSquadName}
-                    onChange={(e) => setNewSquadName(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <select
-                    aria-label="Squad lead"
-                    value={newSquadLeadId}
-                    onChange={(e) => setNewSquadLeadId(e.target.value === "" ? "" : Number(e.target.value))}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: space[4],
+                  }}
+                >
+                  <h3
+                    id="wd-form-squad-title"
+                    style={{
+                      margin: 0,
+                      fontSize: typography.sizes.lg,
+                      fontWeight: typography.weights.bold,
+                      color: colors.textPrimary,
+                    }}
                   >
-                    <option value="">{realSession ? "Squad lead (you, if you are a manager)" : "Squad lead"}</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.first_name} {emp.last_name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="Mission / objective"
-                    value={newSquadMission}
-                    onChange={(e) => setNewSquadMission(e.target.value)}
-                    style={{ padding: "0.5rem", borderRadius: radii.md, border: `1px solid ${colors.border}` }}
-                  />
-                  <div style={{ maxHeight: 140, overflowY: "auto", border: `1px solid ${colors.border}`, borderRadius: radii.md, padding: "0.5rem" }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: colors.textMuted, marginBottom: 4 }}>
-                      Select Members ({newSquadMemberIds.length} selected):
-                    </div>
+                    Form New Squad
+                  </h3>
+                  <button
+                    type="button"
+                    aria-label="Close modal"
+                    onClick={closeSquadModal}
+                    onFocus={() => setFocusedControl("squad-modal-close")}
+                    onBlur={() => setFocusedControl(null)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      cursor: "pointer",
+                      color: colors.textMuted,
+                      fontSize: typography.sizes.base,
+                      padding: "2px 6px",
+                      borderRadius: radii.sm,
+                      outline: "none",
+                      boxShadow: focusedControl === "squad-modal-close" ? focusRing : "none",
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div style={{ display: "grid", gap: space[3], fontSize: typography.sizes.sm }}>
+                  <div>
+                    <label
+                      htmlFor="wd-squad-name"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Squad name
+                    </label>
                     <input
+                      ref={squadNameInputRef}
+                      id="wd-squad-name"
                       type="text"
-                      placeholder="Filter people"
+                      placeholder="e.g., AI Analytics Guild"
+                      value={newSquadName}
+                      onChange={(e) => setNewSquadName(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-name")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-name" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-name" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-lead"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Squad lead
+                    </label>
+                    <select
+                      id="wd-squad-lead"
+                      value={newSquadLeadId}
+                      onChange={(e) => setNewSquadLeadId(e.target.value === "" ? "" : Number(e.target.value))}
+                      onFocus={() => setFocusedControl("squad-lead")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-lead" ? colors.borderFocus : colors.border}`,
+                        backgroundColor: colors.surface,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-lead" ? focusRing : "none",
+                      }}
+                    >
+                      <option value="">{realSession ? "Squad lead (you, if you are a manager)" : "Select squad lead"}</option>
+                      {employees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.first_name} {emp.last_name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-mission"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Mission / objective
+                    </label>
+                    <input
+                      id="wd-squad-mission"
+                      type="text"
+                      placeholder="Describe the squad's mandate or delivery goal"
+                      value={newSquadMission}
+                      onChange={(e) => setNewSquadMission(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-mission")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-mission" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-mission" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="wd-squad-focus"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textSecondary,
+                        marginBottom: space[1],
+                      }}
+                    >
+                      Active Focus
+                    </label>
+                    <input
+                      id="wd-squad-focus"
+                      type="text"
+                      placeholder="e.g., Sprint 43 or Q4 Reliability"
+                      value={newSquadSprint}
+                      onChange={(e) => setNewSquadSprint(e.target.value)}
+                      onFocus={() => setFocusedControl("squad-focus")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: space[2],
+                        borderRadius: radii.md,
+                        border: `1px solid ${focusedControl === "squad-focus" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.sm,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-focus" ? focusRing : "none",
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      maxHeight: 160,
+                      overflowY: "auto",
+                      border: `1px solid ${colors.border}`,
+                      borderRadius: radii.md,
+                      padding: space[2],
+                    }}
+                  >
+                    <label
+                      htmlFor="wd-squad-member-filter"
+                      style={{
+                        display: "block",
+                        fontSize: typography.sizes.xs,
+                        fontWeight: typography.weights.semibold,
+                        color: colors.textMuted,
+                        marginBottom: space[1],
+                        ...typography.tabularNums,
+                      }}
+                    >
+                      Select Members ({newSquadMemberIds.length} selected)
+                    </label>
+                    <input
+                      id="wd-squad-member-filter"
+                      type="text"
+                      placeholder="Filter people by name or department"
                       value={memberFilter}
                       onChange={(e) => setMemberFilter(e.target.value)}
-                      style={{ width: "100%", padding: "0.3rem 0.45rem", marginBottom: 4, borderRadius: radii.sm, border: `1px solid ${colors.border}`, fontSize: 12 }}
+                      onFocus={() => setFocusedControl("squad-member-filter")}
+                      onBlur={() => setFocusedControl(null)}
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        padding: "0.35rem 0.5rem",
+                        marginBottom: space[2],
+                        borderRadius: radii.sm,
+                        border: `1px solid ${focusedControl === "squad-member-filter" ? colors.borderFocus : colors.border}`,
+                        fontSize: typography.sizes.xs,
+                        color: colors.textPrimary,
+                        outline: "none",
+                        boxShadow: focusedControl === "squad-member-filter" ? focusRing : "none",
+                      }}
                     />
                     {employees
-                      .filter((emp) => `${emp.first_name} ${emp.last_name} ${emp.department_name ?? ""}`.toLowerCase().includes(memberFilter.trim().toLowerCase()))
+                      .filter((emp) =>
+                        `${emp.first_name} ${emp.last_name} ${emp.department_name ?? ""}`
+                          .toLowerCase()
+                          .includes(memberFilter.trim().toLowerCase()),
+                      )
                       .map((emp) => (
-                      <label key={emp.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, padding: "2px 0", cursor: "pointer" }}>
-                        <input
-                          type="checkbox"
-                          checked={newSquadMemberIds.includes(emp.id)}
-                          onChange={(e) =>
-                            setNewSquadMemberIds((prev) =>
-                              e.target.checked ? [...prev, emp.id] : prev.filter((id) => id !== emp.id)
-                            )
-                          }
-                        />
-                        {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
-                      </label>
-                    ))}
+                        <label
+                          key={emp.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: space[2],
+                            fontSize: typography.sizes.xs,
+                            color: colors.textPrimary,
+                            padding: "3px 0",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={newSquadMemberIds.includes(emp.id)}
+                            onChange={(e) =>
+                              setNewSquadMemberIds((prev) =>
+                                e.target.checked ? [...prev, emp.id] : prev.filter((id) => id !== emp.id),
+                              )
+                            }
+                          />
+                          {emp.first_name} {emp.last_name} ({emp.department_name || "General"})
+                        </label>
+                      ))}
                   </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "1rem" }}>
-                  <Button variant="outline" size="sm" onClick={() => setShowFormSquadModal(false)}>Cancel</Button>
+
+                {squadSaveError && (
+                  <div
+                    role="alert"
+                    style={{
+                      marginTop: space[3],
+                      padding: `${space[2]} ${space[3]}`,
+                      borderRadius: radii.md,
+                      border: `1px solid ${colors.errorBorder}`,
+                      backgroundColor: colors.errorBg,
+                      color: colors.error,
+                      fontSize: typography.sizes.xs,
+                    }}
+                  >
+                    {squadSaveError}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: space[2], marginTop: space[4] }}>
+                  <Button variant="outline" size="sm" onClick={closeSquadModal}>
+                    Cancel
+                  </Button>
                   <Button
                     variant="primary"
                     size="sm"
