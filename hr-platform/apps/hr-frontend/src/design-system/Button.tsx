@@ -1,10 +1,10 @@
 import React from "react";
-import { colors, typography, radii, transitions, shadows } from "./tokens";
+import { colors, typography, radii, transitions, shadows, focusRing, space } from "./tokens";
 
 export type ButtonVariant = "primary" | "secondary" | "outline" | "ghost" | "destructive";
 export type ButtonSize = "sm" | "md" | "lg";
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   icon?: React.ReactNode;
@@ -21,55 +21,81 @@ export const Button: React.FC<ButtonProps> = ({
   fullWidth = false,
   disabled,
   style,
+  onMouseEnter,
+  onMouseLeave,
+  onMouseDown,
+  onMouseUp,
+  onFocus,
+  onBlur,
   ...props
 }) => {
   const [hovered, setHovered] = React.useState(false);
+  const [active, setActive] = React.useState(false);
+  const [focused, setFocused] = React.useState(false);
 
-  const getVariantStyles = () => {
+  const isHovered = hovered && !disabled;
+  const isActive = active && !disabled;
+
+  const getVariantStyles = (): React.CSSProperties => {
     switch (variant) {
       case "primary":
         return {
-          backgroundColor: hovered ? colors.brandNavyLight : colors.brandNavy,
+          backgroundColor: isHovered ? "#34322e" : colors.textPrimary,
           color: colors.textInverse,
-          border: `1px solid ${colors.brandNavy}`,
-          boxShadow: shadows.xs,
+          border: `1px solid ${colors.textPrimary}`,
+          boxShadow: focused && !disabled ? focusRing : shadows.xs,
         };
       case "secondary":
         return {
-          backgroundColor: hovered ? colors.surfaceSubtle : colors.surface,
+          backgroundColor: isHovered ? colors.surfaceSubtle : colors.surface,
           color: colors.textPrimary,
           border: `1px solid ${colors.borderStrong}`,
-          boxShadow: shadows.xs,
+          boxShadow: focused && !disabled ? focusRing : shadows.xs,
         };
       case "outline":
         return {
-          backgroundColor: hovered ? colors.brandBlueSubtle : "transparent",
-          color: colors.brandBlue,
-          border: `1px solid ${colors.brandBlue}`,
+          backgroundColor: isHovered ? colors.indigoSubtle : "transparent",
+          color: colors.indigoAccent,
+          border: `1px solid ${isHovered ? colors.indigoAccent : colors.indigoBorder}`,
+          boxShadow: focused && !disabled ? focusRing : "none",
         };
       case "ghost":
         return {
-          backgroundColor: hovered ? colors.surfaceSubtle : "transparent",
-          color: colors.textSecondary,
+          backgroundColor: isHovered ? colors.surfaceSubtle : "transparent",
+          color: isHovered ? colors.textPrimary : colors.textSecondary,
           border: "1px solid transparent",
+          boxShadow: focused && !disabled ? focusRing : "none",
         };
       case "destructive":
         return {
-          backgroundColor: hovered ? "#991b1b" : colors.error,
+          backgroundColor: isHovered ? "#991b1b" : colors.error,
           color: colors.textInverse,
           border: `1px solid ${colors.error}`,
+          boxShadow: focused && !disabled ? focusRing : shadows.xs,
         };
     }
   };
 
-  const getSizeStyles = () => {
+  const getSizeStyles = (): React.CSSProperties => {
     switch (size) {
       case "sm":
-        return { padding: "0.3rem 0.65rem", fontSize: typography.sizes.xs };
+        return {
+          minHeight: "32px",
+          padding: `${space[1]} ${space[3]}`,
+          fontSize: typography.sizes.xs,
+        };
       case "md":
-        return { padding: "0.45rem 0.9rem", fontSize: typography.sizes.base };
+        return {
+          minHeight: "36px",
+          padding: `${space[2]} ${space[4]}`,
+          fontSize: typography.sizes.sm,
+        };
       case "lg":
-        return { padding: "0.6rem 1.2rem", fontSize: typography.sizes.md };
+        return {
+          minHeight: "42px",
+          padding: `${space[2]} ${space[5]}`,
+          fontSize: typography.sizes.md,
+        };
     }
   };
 
@@ -80,29 +106,64 @@ export const Button: React.FC<ButtonProps> = ({
     <button
       {...props}
       disabled={disabled}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={(e) => {
+        if (!disabled) setHovered(true);
+        onMouseEnter?.(e);
+      }}
+      onMouseLeave={(e) => {
+        setHovered(false);
+        setActive(false);
+        onMouseLeave?.(e);
+      }}
+      onMouseDown={(e) => {
+        if (!disabled) setActive(true);
+        onMouseDown?.(e);
+      }}
+      onMouseUp={(e) => {
+        setActive(false);
+        onMouseUp?.(e);
+      }}
+      onFocus={(e) => {
+        if (!disabled) setFocused(true);
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        setActive(false);
+        onBlur?.(e);
+      }}
       style={{
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: "0.45rem",
+        gap: space[2],
         borderRadius: radii.md,
         fontWeight: typography.weights.medium,
         fontFamily: typography.fontFamily,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
         cursor: disabled ? "not-allowed" : "pointer",
-        opacity: disabled ? 0.6 : 1,
-        transition: transitions.default,
+        opacity: disabled ? 0.55 : 1,
+        transform: isActive ? "scale(0.98)" : "scale(1)",
+        transition: `${transitions.default}, transform 120ms cubic-bezier(0.22, 1, 0.36, 1)`,
+        outline: "none",
         width: fullWidth ? "100%" : "auto",
         ...vStyles,
         ...sStyles,
         ...style,
       }}
     >
-      {icon && iconPosition === "left" && <span style={{ display: "flex", alignItems: "center" }}>{icon}</span>}
+      {icon && iconPosition === "left" && (
+        <span aria-hidden="true" style={{ display: "flex", alignItems: "center" }}>
+          {icon}
+        </span>
+      )}
       {children}
-      {icon && iconPosition === "right" && <span style={{ display: "flex", alignItems: "center" }}>{icon}</span>}
+      {icon && iconPosition === "right" && (
+        <span aria-hidden="true" style={{ display: "flex", alignItems: "center" }}>
+          {icon}
+        </span>
+      )}
     </button>
   );
 };
-

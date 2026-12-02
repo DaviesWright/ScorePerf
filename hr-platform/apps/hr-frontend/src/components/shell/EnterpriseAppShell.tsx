@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { colors } from "../../design-system/tokens";
+import { colors, radii, shadows, typography } from "../../design-system/tokens";
 import { AppSidebar, ModuleViewKey, UserPersona } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { CommandPalette } from "../../design-system/CommandPalette";
@@ -96,6 +96,31 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
     typeof window === "undefined" ? null : (new URL(window.location.href).searchParams.get("view") as ModuleViewKey | null),
   );
   const scrollPositionsRef = React.useRef<Record<string, number>>({});
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const mainCanvasRef = React.useRef<HTMLDivElement>(null);
+  const mainRef = React.useRef<HTMLElement>(null);
+  const mobileMenuBtnRef = React.useRef<HTMLButtonElement>(null);
+  const wasMobileNavOpenRef = React.useRef(false);
+
+  useEffect(() => {
+    if (mainCanvasRef.current) {
+      mainCanvasRef.current.inert = isMobileNavOpen;
+    }
+    if (wasMobileNavOpenRef.current && !isMobileNavOpen) {
+      mobileMenuBtnRef.current?.focus();
+    }
+    wasMobileNavOpenRef.current = isMobileNavOpen;
+  }, [isMobileNavOpen]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onDesktop = (e: MediaQueryListEvent) => {
+      if (e.matches) setIsMobileNavOpen(false);
+    };
+    mq.addEventListener("change", onDesktop);
+    return () => mq.removeEventListener("change", onDesktop);
+  }, []);
 
   // The full frame scrolls an inner canvas; the plain frame scrolls the window. Save and restore whichever it is.
   const scrollRoot = (): { get: () => number; set: (y: number) => void } => {
@@ -514,32 +539,32 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const getBreadcrumb = () => {
-    switch (currentView) {
+  const getBreadcrumb = (view: ModuleViewKey = currentView) => {
+    switch (view) {
       case "self_service":
         return "Employee Self-Service";
       case "command_centre":
         return "Workforce Intelligence";
       case "reports_analytics":
-        return "Strategic Reports & AI Builder (60 Catalog)";
+        return "Strategic Reports & AI";
       case "employee_settings":
-        return "Employee Settings & Policy Governance (13 Modules)";
+        return "Employee Settings";
       case "workforce_directory":
         return "Employee Directory";
       case "performance_pms":
         return "Appraisal Oversight";
       case "performance_setup":
-        return "Performance Setup: Strategy & Reporting Lines";
+        return "Performance Setup";
       case "company_setup":
-        return "Company Setup: Offices, Approval Levels & Integrations";
+        return "Company Setup";
       case "my_profile":
-        return "Bank & Tax Details: Changes Need HR Approval";
+        return "Bank & Tax Details";
       case "payslips":
         return "Payslips";
       case "document_centre":
-        return "Document Centre: Policies and Acknowledgments";
+        return "Document Centre";
       case "my_performance":
-        return "My Performance (read only)";
+        return "My Performance";
       case "objectives":
         return "Objectives";
       case "dashboard":
@@ -547,33 +572,33 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
       case "assets":
         return "Assets";
       case "skills_marketplace":
-        return "Skills & Talent Marketplace";
+        return "Skills & Internal Gigs";
       case "admin_nerve_center":
-        return "Nerve Center & Total Rewards";
+        return "Operations Nerve Center";
       case "lifecycle_portals":
-        return "Onboarding & Offboarding Portals";
+        return "Onboarding & Exit";
       case "asset_management":
-        return "Hardware and Fleet";
+        return "Hardware & Fleet";
       case "time_and_leave":
         return "Leaves & Shifts";
       case "helpdesk":
-        return "Service Desk";
+        return "IT Helpdesk";
       case "projects":
         return "Client Engagements";
       case "governance_import":
         return "Data Governance";
       case "approval_workflows":
-        return "Approval Workflows & Maker-Checker Engine";
+        return "Approval Workflows";
       case "disciplinary":
-        return "Disciplinary Management & Case Reviews";
+        return "Disciplinary Management";
       case "policies_handbook":
         return "Policies & Handbooks";
       case "organogram":
         return "Organogram";
       case "my_leave":
-        return "My Leave Portal";
+        return "My Leave";
       case "celebrations":
-        return "Celebrations & Milestones";
+        return "Celebrations";
       case "team_celebrations":
         return "Team Celebrations";
       default:
@@ -668,7 +693,7 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
   // The module screen itself, shared by both frames.
   const viewContent = (
     <RealSessionProvider value={!!initialUser}>
-      {viewHistory.length > 0 && (
+      {effectiveShellMode === "plain" && viewHistory.length > 0 && (
         <nav
           aria-label="Breadcrumb"
           style={{
@@ -1119,6 +1144,11 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
     );
   }
 
+  const recentAncestors = viewHistory.slice(-2).map((v, idx) => ({
+    label: getBreadcrumb(v),
+    historyIndex: viewHistory.length - Math.min(2, viewHistory.length) + idx,
+  }));
+
   return (
     <div
       style={{
@@ -1128,6 +1158,38 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
       }}
     >
+      <style>{`
+        .sc-skip-link {
+          position: fixed;
+          left: -9999px;
+          top: 0.75rem;
+          z-index: 100;
+          padding: 0.5rem 0.9rem;
+          background-color: ${colors.surface};
+          color: ${colors.textPrimary};
+          border: 2px solid ${colors.borderFocus};
+          border-radius: ${radii.md};
+          font-size: ${typography.sizes.sm};
+          font-weight: 600;
+          box-shadow: ${shadows.md};
+          text-decoration: none;
+        }
+        .sc-skip-link:focus,
+        .sc-skip-link:focus-visible {
+          left: 0.75rem;
+          outline: none;
+        }
+      `}</style>
+      <a
+        href="#sc-main-content"
+        className="sc-skip-link"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        Skip to main content
+      </a>
       {/* Post-Login Welcome Briefing Modal */}
       <LoginWelcomeModal
         isOpen={isWelcomeModalOpen}
@@ -1172,6 +1234,8 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
         currentUser={currentUser}
         photoUrl={photoUrl}
         onSignOut={handleSignOut}
+        mobileOpen={isMobileNavOpen}
+        onCloseMobile={() => setIsMobileNavOpen(false)}
         counts={{
           employees: employees.length,
           cycles: cycles.length,
@@ -1183,9 +1247,16 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
       />
 
       {/* Main App Canvas */}
-      <div data-scroll-root style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, overflowY: "auto" }}>
+      <div
+        ref={mainCanvasRef}
+        data-scroll-root
+        style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, overflowY: "auto" }}
+      >
         <AppHeader
           breadcrumb={getBreadcrumb()}
+          breadcrumbAncestors={recentAncestors}
+          onGoBack={handleGoBack}
+          onSelectBreadcrumbAncestor={goBackTo}
           apiOnline={apiOnline}
           persona={persona}
           onSelectPersona={handleSelectPersona}
@@ -1202,9 +1273,18 @@ export const EnterpriseAppShell: React.FC<EnterpriseAppShellProps> = ({
           onRemovePhoto={handleRemovePhoto}
           onNavigate={setCurrentView}
           onSignOut={handleSignOut}
+          onOpenMobileMenu={() => setIsMobileNavOpen(true)}
+          isMobileMenuOpen={isMobileNavOpen}
+          mobileMenuButtonRef={mobileMenuBtnRef}
         />
 
-        <main style={{ flex: 1 }}>
+        <main
+          ref={mainRef}
+          id="sc-main-content"
+          tabIndex={-1}
+          aria-label={getBreadcrumb()}
+          style={{ flex: 1, outline: "none" }}
+        >
           {contextNotice && (
             <ContextNotice message={contextNotice} onDismiss={() => setContextNotice(null)} />
           )}

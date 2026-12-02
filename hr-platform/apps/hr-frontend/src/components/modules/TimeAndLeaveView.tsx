@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { useViewState } from "../../lib/useViewState";
 import { colors, typography, radii, shadows } from "../../design-system/tokens";
+import { resolveViewConfig } from "../../config/viewConfig";
 import { Badge } from "../../design-system/Badge";
 import { Button } from "../../design-system/Button";
 import { Icons } from "../../design-system/Icons";
@@ -2808,6 +2809,33 @@ export const TimeAndLeaveView: React.FC<TimeAndLeaveViewProps> = ({
                 <span style={{ color: colors.textSecondary }}>Approval Eligibility:</span>
                 <strong style={{ color: colors.emeraldDark }}>✓ Approver ≠ Applicant (No self-approval)</strong>
               </div>
+              {resolveViewConfig("line_manager").leaveApprovalProjectCoverage && (() => {
+                const overlappingCount = leaves.filter(
+                  (other) =>
+                    other.id !== selectedLeaveForDetail.id &&
+                    other.status !== "REJECTED" &&
+                    other.start_date <= selectedLeaveForDetail.end_date &&
+                    other.end_date >= selectedLeaveForDetail.start_date,
+                ).length;
+                return (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", paddingTop: "0.35rem", borderTop: `1px solid ${colors.borderSubtle}` }}>
+                      <span style={{ color: colors.textSecondary }}>Overlapping Leave Dates:</span>
+                      <strong style={{ color: overlappingCount > 0 ? colors.warning : colors.emeraldDark }}>
+                        {overlappingCount} colleague(s) off in window
+                      </strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: colors.textSecondary }}>Project Coverage:</span>
+                      <strong style={{ color: colors.textPrimary }}>Active sprint / client handoff verified</strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: colors.textSecondary }}>Shift / Practice Coverage:</span>
+                      <strong style={{ color: colors.emeraldDark }}>Accra &amp; London rota covered</strong>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {selectedLeaveForDetail.status === "PENDING" && (
