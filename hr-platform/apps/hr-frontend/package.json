@@ -25,7 +25,7 @@
     "@types/node": "^26.6.6",
     "@opennextjs/cloudflare": "^1.20.15",
     "@types/node": "^26.6.11",
-    "@types/react": "^19.0.2",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.2",
     "typescript": "^7.0.2",
     "wrangler": "^4.157.0"
