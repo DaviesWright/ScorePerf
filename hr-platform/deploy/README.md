@@ -8,7 +8,7 @@ The first instance is `wami` (`deploy/instances/wami.json`): frontend at `wami.b
 
 | Piece | Name for `wami` |
 | --- | --- |
-| Database | its own Neon project (connection string in the `DATABASE_URL` secret) |
+| Database | its own Neon database: a branch copy of the existing data, or a new project (connection string in the `DATABASE_URL` secret) |
 | Hyperdrive | `hr-db-wami` |
 | API Worker | `hr-api-wami`, custom domain `wami-api.bscscoreview.com` |
 | Jobs Worker | `hr-jobs-wami`, with the 4 scheduled jobs and the review workflow `performance-review-workflow-wami` |
@@ -23,12 +23,17 @@ The first instance is `wami` (`deploy/instances/wami.json`): frontend at `wami.b
 - Instance names `live`, `prod`, `production`, `main`, `default` and `www` are refused, and every generated name must differ from the live ones (`hr-api`, `hr-jobs`, `bscscoreview`, `scoreview-docs`, and so on).
 - The live domains `bscscoreview.com` and `www.bscscoreview.com` and the Pages projects `bscscoreview` and `bscscoreview-staging` are refused as targets.
 - `migrate` refuses any database that already has ScoReview tables but no `instance_migrations` ledger, which is what the live database looks like. It can only set up a new, empty database, or update one it set up itself.
-- On a new database it removes the sample "Senrab ConsulTech" organisation that migration 0024 inserts. `bootstrap` creates one company and one HR admin, and only when the database has no people yet.
+- `migrate` takes over an existing database only when told it is a copy (`ADOPT_COPIED_DATABASE`, the exact sentence above). It then keeps all data and re-applies every migration, which are idempotent.
+- On a new database it removes the sample "Senrab ConsulTech" organisation from migration 0024, unless the instance sets `keepSampleData`. `bootstrap` adds one HR admin per email: with an empty database it also creates the client company; with existing people it joins the only company.
 - The module list must be explicit (never `all`), so sample-data screens stay hidden. Demo login stays off.
 
 ## One-time setup (owner)
 
-1. **Neon:** create a new project (for example `scoreview-wami`, AWS Europe (London)). Copy the **direct** connection string, not the `-pooler` one: Hyperdrive does the pooling.
+1. **Neon database.** Pick one:
+   - **Copy of the existing database, sample data kept** (chosen for `wami`): in the existing Neon project, Branches > Create branch, named `wami`, from `production`. It starts as a full copy, and from then on its changes never reach the live database, or the other way round. On the first run, fill the workflow field *adopt copied database* with exactly `this is a copy made for this instance`.
+   - **New, empty database:** create a new project (for example `scoreview-wami`, AWS Europe (London)). Set `keepSampleData` in the instance file to keep or drop the sample organisation from migration 0024.
+
+   Either way, copy the **direct** connection string, not the `-pooler` one: Hyperdrive does the pooling. Never paste the `production` branch's string: the script refuses a database it did not set up unless you confirm it is a copy, and the confirmation is only true for a branch or restore.
 2. **Cloudflare API token** (My Profile > API Tokens > Create custom token):
    - Account: Workers Scripts Edit, Workers KV Storage Edit, Workers R2 Storage Edit, Queues Edit, Hyperdrive Edit, Cloudflare Pages Edit, Account Settings Read.
    - Zone `bscscoreview.com`: Zone Read, DNS Edit, Workers Routes Edit.
@@ -40,7 +45,7 @@ The first instance is `wami` (`deploy/instances/wami.json`): frontend at `wami.b
 
 Actions > Deploy client instance > Run workflow, on `main-custom`:
 
-- First run: instance `wami`, command `all`, plus the client company name and the first HR admin's name and work email.
+- First run: instance `wami`, command `all`, the *adopt copied database* sentence if `DATABASE_URL` is a branch copy, plus the client company name and the first HR admin's name and work email.
 - Later releases: command `deploy` (and `migrate` when a release adds migrations; `all` does both).
 
 Then open `https://wami.bscscoreview.com`, enter the admin's email and use the link that arrives. The HR admin adds leave types, people and review cycles from inside the app.

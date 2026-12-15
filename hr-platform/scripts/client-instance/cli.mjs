@@ -98,9 +98,20 @@ async function withDb(fn) {
   }
 }
 
-const migrate = () =>
+// ADOPT_COPIED_DATABASE must be exactly this sentence: taking over a database with existing data is only
+// for a copy (Neon branch or restore) made for this instance, never the live database itself.
+const ADOPT_CONFIRMATION = "this is a copy made for this instance";
+
+const migrate = (cfg) =>
   withDb(async (sql) => {
-    const applied = await migrateDatabase(sql, ROOT, (m) => console.log(m));
+    const adoptRaw = (process.env.ADOPT_COPIED_DATABASE ?? "").trim();
+    if (adoptRaw && adoptRaw !== ADOPT_CONFIRMATION) {
+      throw new Error(`ADOPT_COPIED_DATABASE must be exactly "${ADOPT_CONFIRMATION}"`);
+    }
+    const applied = await migrateDatabase(sql, ROOT, (m) => console.log(m), {
+      adoptCopy: adoptRaw === ADOPT_CONFIRMATION,
+      keepSampleData: cfg.keepSampleData === true,
+    });
     console.log(applied.length ? `applied ${applied.length} migration(s)` : "database is up to date");
   });
 
@@ -113,7 +124,7 @@ const bootstrap = () =>
       adminLastName: need("ADMIN_LAST_NAME"),
       country: process.env.COMPANY_COUNTRY || "GH",
     });
-    console.log(r.created ? `created company ${r.companyId} and HR admin ${r.employeeId}` : "people already exist; skipped");
+    console.log(r.created ? `HR admin ${r.employeeId} added to company ${r.companyId}` : `no admin added: ${r.reason}`);
   });
 
 function run(cmd, args, opts = {}) {
@@ -182,7 +193,7 @@ async function main() {
       await provision(instance, cfg);
       break;
     case "migrate":
-      await migrate();
+      await migrate(cfg);
       break;
     case "bootstrap":
       await bootstrap();
@@ -192,7 +203,7 @@ async function main() {
       break;
     case "all": {
       const ids = await provision(instance, cfg);
-      await migrate();
+      await migrate(cfg);
       if (process.env.ADMIN_EMAIL) await bootstrap();
       await deploy(instance, cfg, ids);
       break;

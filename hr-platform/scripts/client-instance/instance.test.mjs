@@ -104,7 +104,9 @@ test("database: fresh migrate, idempotent re-run, Senrab sample removed, bootstr
     const [admin1] = await sql`SELECT email, access_role, company_id FROM employees`;
     assert.equal(admin1.email, "hr@client.example");
     assert.equal(admin1.access_role, "hr_admin");
-    assert.deepEqual(await bootstrapCompany(sql, { ...input, adminEmail: "other@client.example" }), { created: false });
+    assert.equal((await bootstrapCompany(sql, input)).created, false, "same email twice adds nobody");
+    const second = await bootstrapCompany(sql, { ...input, adminEmail: "other@client.example" });
+    assert.equal(second.companyId, r.companyId, "a later admin joins the only company");
     await assert.rejects(() => bootstrapCompany(sql, { ...input, adminEmail: "not-an-email" }));
   } finally {
     await sql.end();
@@ -126,6 +128,42 @@ test("database: refuses a database that has ScoReview tables but no instance led
   } finally {
     await sql.end();
     await admin.unsafe(`DROP SCHEMA ${schema} CASCADE`);
+    await admin.end();
+  }
+});
+
+test("database: adopting a copy keeps its data; keepSampleData keeps the Senrab sample", { skip: !DB && "TEST_DATABASE_URL not set" }, async () => {
+  const { default: postgres } = await import("postgres");
+  const admin = postgres(DB, { max: 1, onnotice: () => {} });
+  const copy = `instance_copy_${Date.now()}`;
+  const keep = `instance_keep_${Date.now()}`;
+  await admin.unsafe(`CREATE SCHEMA ${copy}; CREATE SCHEMA ${keep}`);
+  const a = postgres(DB, { max: 1, onnotice: () => {}, connection: { search_path: copy } });
+  const k = postgres(DB, { max: 1, onnotice: () => {}, connection: { search_path: keep } });
+  try {
+    // A copy made by hand: schema, migrations and data, but no ledger (what a Neon branch of live looks like).
+    await migrateDatabase(a, ROOT, () => {}, { keepSampleData: true });
+    await a.unsafe("DROP TABLE instance_migrations");
+    await a`INSERT INTO companies (name) VALUES ('Sample Co')`;
+    await a`INSERT INTO employees (company_id, first_name, last_name, email) SELECT id, 'Kofi', 'Boateng', 'kofi@sample.example' FROM companies`;
+    await assert.rejects(() => migrateDatabase(a, ROOT), /may be the live database/);
+    const applied = await migrateDatabase(a, ROOT, () => {}, { adoptCopy: true });
+    assert.equal(applied.length, migrationFiles(ROOT).length, "every migration re-applies cleanly");
+    const [{ people }] = await a`SELECT count(*)::int AS people FROM employees`;
+    assert.equal(people, 1, "data kept");
+    const [{ senrab }] = await a`SELECT count(*)::int AS senrab FROM company WHERE id = 'COMP-SENRAB-GH'`;
+    assert.equal(senrab, 1, "an adopted copy is never stripped");
+    assert.deepEqual(await migrateDatabase(a, ROOT), [], "after adoption it is a normal instance database");
+    const r = await bootstrapCompany(a, { companyName: "Client", adminEmail: "hr@client.example", adminFirstName: "Ama", adminLastName: "Owusu" });
+    assert.equal(r.created, true);
+
+    await migrateDatabase(k, ROOT, () => {}, { keepSampleData: true });
+    const [{ kept }] = await k`SELECT count(*)::int AS kept FROM company WHERE id = 'COMP-SENRAB-GH'`;
+    assert.equal(kept, 1);
+  } finally {
+    await a.end();
+    await k.end();
+    await admin.unsafe(`DROP SCHEMA ${copy} CASCADE; DROP SCHEMA ${keep} CASCADE`);
     await admin.end();
   }
 });

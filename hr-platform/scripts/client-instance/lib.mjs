@@ -163,20 +163,29 @@ export function migrationFiles(root) {
 }
 
 /**
- * Brings an instance database up to date. Refuses a database that already holds ScoReview tables but no
- * migration ledger, because that is the live database (or one set up by hand), which this must never touch.
- * On a new database it loads db/schema.sql, every migration in order, and removes the Senrab sample
- * organisation that migration 0024 inserts. Returns the migrations applied in this run.
+ * Brings an instance database up to date. Returns the migrations applied in this run.
+ *
+ * - New, empty database: loads db/schema.sql and every migration in order. Unless `keepSampleData` is set,
+ *   it then removes the Senrab sample organisation that migration 0024 inserts.
+ * - Database this script set up before (has the ledger): applies only the migrations not yet recorded.
+ * - Database with ScoReview tables but no ledger: refused, because that is what the live database looks
+ *   like. Only with `adoptCopy` (a Neon branch or restore made as a copy for this instance) does it take the
+ *   database over: it records a ledger and re-applies every migration (all are idempotent), keeping the data.
  */
-export async function migrateDatabase(sql, root, log = () => {}) {
+export async function migrateDatabase(sql, root, log = () => {}, options = {}) {
+  const { adoptCopy = false, keepSampleData = false } = options;
   const [{ ledger }] = await sql`SELECT to_regclass(${MIGRATIONS_TABLE}) IS NOT NULL AS ledger`;
   const [{ app }] = await sql`SELECT to_regclass('companies') IS NOT NULL AS app`;
-  if (app && !ledger) {
+  if (app && !ledger && !adoptCopy) {
     throw new Error(
       "this database already has ScoReview tables but no instance ledger. It may be the live database; refusing to touch it."
     );
   }
-  const fresh = !ledger;
+  const fresh = !app && !ledger;
+  if (app && !ledger) {
+    log("adopting a copied database: recording a ledger and re-applying migrations; data is kept");
+    await sql.unsafe(`CREATE TABLE ${MIGRATIONS_TABLE} (name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  }
   if (fresh) {
     log("new database: loading db/schema.sql");
     await sql.begin(async (tx) => {
@@ -195,7 +204,7 @@ export async function migrateDatabase(sql, root, log = () => {}) {
     });
     applied.push(file);
   }
-  if (fresh) {
+  if (fresh && !keepSampleData) {
     // Migration 0024 seeds a sample "Senrab ConsulTech" organisation. A client instance starts without it.
     await sql.begin(async (tx) => {
       await tx.unsafe("DELETE FROM arch_role");
@@ -211,8 +220,11 @@ export async function migrateDatabase(sql, root, log = () => {}) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Creates the client company and its first HR admin, once. Does nothing if the database already has
- * an employee, so a re-run can never add a second admin or change an existing one.
+ * Gives the client its first HR admin, once.
+ * - Empty database: creates the client company and the admin.
+ * - Database with people already (an adopted copy with sample data): adds the admin to the only company,
+ *   unless someone with that email already exists. With several companies it does nothing and says so.
+ * A re-run never adds a second admin for the same email or changes an existing person.
  */
 export async function bootstrapCompany(sql, input) {
   const company = String(input.companyName ?? "").trim();
@@ -226,12 +238,22 @@ export async function bootstrapCompany(sql, input) {
 
   return sql.begin(async (tx) => {
     const [{ count }] = await tx`SELECT count(*)::int AS count FROM employees`;
-    if (count > 0) return { created: false };
-    const [c] = await tx`INSERT INTO companies (name, country) VALUES (${company}, ${country}) RETURNING id`;
+    if (count === 0) {
+      const [c] = await tx`INSERT INTO companies (name, country) VALUES (${company}, ${country}) RETURNING id`;
+      const [e] = await tx`
+        INSERT INTO employees (company_id, first_name, last_name, email, role, access_role)
+        VALUES (${c.id}, ${first}, ${last}, ${email}, 'HR Administrator', 'hr_admin')
+        RETURNING id`;
+      return { created: true, companyId: c.id, employeeId: e.id };
+    }
+    const existing = await tx`SELECT id FROM employees WHERE lower(email) = ${email} LIMIT 1`;
+    if (existing.length) return { created: false, reason: "a person with that email already exists" };
+    const companies = await tx`SELECT id FROM companies WHERE is_active ORDER BY id`;
+    if (companies.length !== 1) return { created: false, reason: `expected one company, found ${companies.length}` };
     const [e] = await tx`
       INSERT INTO employees (company_id, first_name, last_name, email, role, access_role)
-      VALUES (${c.id}, ${first}, ${last}, ${email}, 'HR Administrator', 'hr_admin')
+      VALUES (${companies[0].id}, ${first}, ${last}, ${email}, 'HR Administrator', 'hr_admin')
       RETURNING id`;
-    return { created: true, companyId: c.id, employeeId: e.id };
+    return { created: true, companyId: companies[0].id, employeeId: e.id };
   });
 }

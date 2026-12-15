@@ -17,6 +17,9 @@ on:
         default: all
         type: choice
         options: [all, deploy, migrate, provision, bootstrap]
+      adopt_copied_database:
+        description: Only when DATABASE_URL is a copy (Neon branch) of an existing database. Type exactly - this is a copy made for this instance
+        required: false
       company_name:
         description: Client company name (first run only, with the admin fields)
         required: false
@@ -62,6 +65,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           MAIL_API_KEY: ${{ secrets.MAIL_API_KEY }}
+          ADOPT_COPIED_DATABASE: ${{ inputs.adopt_copied_database }}
           COMPANY_NAME: ${{ inputs.company_name }}
           ADMIN_EMAIL: ${{ inputs.admin_email }}
           ADMIN_FIRST_NAME: ${{ inputs.admin_first_name }}
