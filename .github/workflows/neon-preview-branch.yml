@@ -1,0 +1,80 @@
+name: Neon preview branch for pull request
+
+# For each pull request, create a Neon branch, run hr-platform migrations on it, and delete it when
+# the pull request closes. Based on Neon's "Create/Delete Branch for Pull Request" template.
+#
+# Setup (GitHub > Settings > Secrets and variables > Actions):
+#   secret   NEON_API_KEY        Neon API key (project-scoped if possible)
+#   variable NEON_PROJECT_ID     Neon project the preview branches are made in
+#   variable NEON_PARENT_BRANCH  Branch to copy from. Use a branch with demo/seed data only
+#                                (e.g. scoreperf-setup), never one holding real employee data:
+#                                every preview branch is a full copy of its parent.
+# Until NEON_PROJECT_ID is set, the jobs are skipped.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number }}
+
+permissions:
+  contents: read
+
+jobs:
+  create_neon_branch:
+    name: Create Neon branch and migrate
+    # Skip pull requests from forks: they get no secrets.
+    if: >-
+      vars.NEON_PROJECT_ID != '' &&
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Branch expiry (2 weeks)
+        run: echo "EXPIRES_AT=$(date -u --date '+14 days' +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
+
+      - name: Create Neon branch
+        id: create_neon_branch
+        uses: neondatabase/create-branch-action@72ed4f69a12b6be9c16aebfad893f6a21e9aba8b # v6.4.0
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          parent_branch: ${{ vars.NEON_PARENT_BRANCH }}
+          branch_name: preview/pr-${{ github.event.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          expires_at: ${{ env.EXPIRES_AT }}
+
+      # A parent branch set up by hand has the schema but no schema_migrations table. In that case,
+      # treat the migrations on the base branch as already applied and run only the ones this
+      # pull request adds.
+      - name: List migrations already on the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git ls-tree --name-only "$BASE_SHA" hr-platform/db/migrations/ > "$RUNNER_TEMP/baseline.txt"
+
+      - name: Run migrations
+        env:
+          # Direct (unpooled) connection: migrations use session features the pooler may not keep.
+          DATABASE_URL: ${{ steps.create_neon_branch.outputs.db_url }}
+          MIGRATE_BASELINE_LIST: ${{ runner.temp }}/baseline.txt
+        run: hr-platform/db/migrate.sh
+
+  delete_neon_branch:
+    name: Delete Neon branch
+    if: >-
+      vars.NEON_PROJECT_ID != '' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete Neon branch
+        uses: neondatabase/delete-branch-action@4468d825d5a88ef4012f1705a82f02ec3072f776 # v3.2.1
+        with:
+          project_id: ${{ vars.NEON_PROJECT_ID }}
+          branch: preview/pr-${{ github.event.number }}
+          api_key: ${{ secrets.NEON_API_KEY }}
